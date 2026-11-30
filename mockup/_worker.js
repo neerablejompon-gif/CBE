@@ -841,10 +841,50 @@ async function exportForm(req, env, fy) {
   const { st } = await loadState(env, fy), pre = ind + '|' + part + '|';
   const ops = Object.keys(st.patch).filter(k => k.startsWith(pre) && !k.endsWith('|self') && st.patch[k]).map(k => ({ s: 'patch', k, v: st.patch[k] }));
   try { await mirror(env, fy, ops); await writeSelf(env, fy, st.patch, ind, part); } catch (e) { console.error('export mirror', e.stack || e); } // still export what the sheet holds
+  try { await writeSteps(env, fy, st, ind, part, u); } catch (e) { console.error('export steps', e.stack || e); }
   const r = await g(env, `${DRIVE}${encodeURIComponent(f.id)}/export?mimeType=${encodeURIComponent(XLSX_MIME)}`);
   const d = bkk(), name = `CBE ${fy} ${part} รายงานผล ${d.getUTCDate()} ${MONTHS[fyMonth(d)]} ${d.getUTCFullYear() + 543}.xlsx`;
   await appendRows(env, env.SYSTEM_SHEET_ID, 'log!A:D', [[stamp(), u.id, label(u), 'ส่งออก Excel ' + part]]);
   return new Response(r.body, { headers: { 'content-type': XLSX_MIME, 'content-disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(name), 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
+}
+// Tab '3.ขั้นตอนรายระดับ' (owned by the system, rebuilt on every export; parseForm never reads it):
+// every step of every level as the app shows it: form steps, steps the unit added, GAP steps; plan and result rows per step
+const STEP_TAB = '3.ขั้นตอนรายระดับ', STEP_HEAD = ['รหัสประเด็น', 'ประเด็นย่อย', 'ระดับ', 'ลำดับ', 'ขั้นตอน / กิจกรรม', 'ประเภท', 'ลักษณะงาน', 'หน่วย', 'เป้าหมายทั้งปี', 'แผน/ผล'].concat(MONTHS, ['รวม', '% ของเป้าหมาย']);
+function stepRows(fy, st, ind, part, subs) {
+  const rows = [], n12 = a => Array.from({ length: 12 }, (_, i) => +((a || [])[i]) || 0), tot = a => a.reduce((x, y) => x + y, 0), cell = v => v ? Math.round(v * 100) / 100 : '';
+  subs.forEach(s => s.levels.forEach(L => {
+    const p = st.patch[[ind, part, s.code, L.level].join('|')] || {}, steps = [];
+    L.steps.forEach((x, i) => steps.push({ n: (p.sn || [])[i] || x.name, kind: 'ตามแบบฟอร์ม', mo: '', u: x.unit, t: x.target, pl: (p.plan || [])[i] || x.plan, r: (p.res || [])[i] || x.result }));
+    (p.cs || []).forEach(c => steps.push({ n: c.n, kind: 'ส่วนงานเพิ่ม', mo: c.mo, u: c.u, t: c.t, pl: c.p, r: c.r }));
+    (p.gs || []).forEach(c => steps.push({ n: c.n, kind: 'แผนปรับปรุง GAP', mo: c.mo, u: c.u, t: c.t, pl: c.p, r: c.r }));
+    steps.forEach((x, i) => {
+      const pl = n12(x.pl), r = n12(x.r), pct = x.mo === 'pct', tg = pct ? 100 : (+x.t || tot(pl)), done = pct ? Math.max(...r) : tot(r);
+      const head = [s.code, s.name, L.level, i + 1, str(x.n) || '(ไม่ระบุชื่อ)', x.kind, pct ? 'ร้อยละความสำเร็จ' : 'นับจำนวน', pct ? '%' : str(x.u), tg || ''];
+      rows.push(head.concat(['แผน'], pl.map(cell), [cell(pct ? Math.max(...pl) : tot(pl)), '']));
+      rows.push(['', '', '', '', '', '', '', '', '', 'ผล'].concat(r.map(cell), [cell(done), tg ? Math.round(Math.min(1, done / tg) * 1000) / 10 : '']));
+    });
+  }));
+  return rows;
+}
+async function writeSteps(env, fy, st, ind, part, u) {
+  const f = await form(env, fy, part); if (!f) return;
+  const q = `'${STEP_TAB}'`, meta = await (await g(env, `${SHEETS}${f.id}?fields=sheets.properties(sheetId,title)`)).json();
+  let sid = ((meta.sheets || []).find(x => x.properties.title === STEP_TAB) || { properties: {} }).properties.sheetId;
+  if (sid == null) sid = (await (await g(env, `${SHEETS}${f.id}:batchUpdate`, { method: 'POST', json: { requests: [{ addSheet: { properties: { title: STEP_TAB, gridProperties: { frozenRowCount: 4, frozenColumnCount: 5 } } } }] } })).json()).replies[0].addSheet.properties.sheetId;
+  await g(env, `${SHEETS}${f.id}/values/${encodeURIComponent(q + '!A1:Z6000')}:clear`, { method: 'POST', json: {} });
+  const rows = stepRows(fy, st, ind, part, f.data.subs);
+  await putRanges(env, f.id, [{ range: `${q}!A1:X${4 + rows.length}`, values: [[`ขั้นตอนรายระดับ : ${part} ปีบัญชี ${fy}`], [`ข้อมูล ณ ${stamp()} · ส่งออกโดย ${label(u)} · ขั้นตอนทั้งหมดที่บันทึกในระบบ (ตามแบบฟอร์ม / ส่วนงานเพิ่ม / แผนปรับปรุง GAP)`], [], STEP_HEAD].concat(rows.length ? rows : [['ยังไม่มีขั้นตอนที่บันทึกไว้']]) }]);
+  const rng = (r1, r2, c1, c2) => ({ sheetId: sid, startRowIndex: r1, endRowIndex: r2, startColumnIndex: c1, endColumnIndex: c2 });
+  const width = (c1, c2, px) => ({ updateDimensionProperties: { range: { sheetId: sid, dimension: 'COLUMNS', startIndex: c1, endIndex: c2 }, properties: { pixelSize: px }, fields: 'pixelSize' } });
+  await g(env, `${SHEETS}${f.id}:batchUpdate`, { method: 'POST', json: { requests: [
+    { repeatCell: { range: rng(0, 1, 0, 24), cell: { userEnteredFormat: { textFormat: { bold: true, fontSize: 14, foregroundColor: { red: .04, green: .18, blue: .62 } } } }, fields: 'userEnteredFormat.textFormat' } },
+    { repeatCell: { range: rng(1, 2, 0, 24), cell: { userEnteredFormat: { textFormat: { italic: true, foregroundColor: { red: .37, green: .42, blue: .53 } } } }, fields: 'userEnteredFormat.textFormat' } },
+    { repeatCell: { range: rng(3, 4, 0, 24), cell: { userEnteredFormat: { backgroundColor: { red: .12, green: .36, blue: 1 }, horizontalAlignment: 'CENTER', verticalAlignment: 'MIDDLE', wrapStrategy: 'WRAP', textFormat: { bold: true, foregroundColor: { red: 1, green: 1, blue: 1 } } } }, fields: 'userEnteredFormat(backgroundColor,horizontalAlignment,verticalAlignment,wrapStrategy,textFormat)' } },
+    { repeatCell: { range: rng(4, 4 + rows.length, 0, 9), cell: { userEnteredFormat: { verticalAlignment: 'TOP', wrapStrategy: 'WRAP' } }, fields: 'userEnteredFormat(verticalAlignment,wrapStrategy)' } },
+    { repeatCell: { range: rng(4, 4 + rows.length, 8, 24), cell: { userEnteredFormat: { horizontalAlignment: 'CENTER' } }, fields: 'userEnteredFormat.horizontalAlignment' } },
+    { updateBorders: { range: rng(3, 4 + rows.length, 0, 24), top: { style: 'SOLID', color: { red: .8, green: .84, blue: .9 } }, bottom: { style: 'SOLID', color: { red: .8, green: .84, blue: .9 } }, left: { style: 'SOLID', color: { red: .8, green: .84, blue: .9 } }, right: { style: 'SOLID', color: { red: .8, green: .84, blue: .9 } }, innerHorizontal: { style: 'SOLID', color: { red: .9, green: .92, blue: .95 } }, innerVertical: { style: 'SOLID', color: { red: .9, green: .92, blue: .95 } } } },
+    width(0, 1, 80), width(1, 2, 220), width(2, 4, 50), width(4, 5, 300), width(5, 6, 120), width(6, 7, 110), width(7, 8, 70), width(8, 10, 80), width(10, 22, 52), width(22, 24, 80)
+  ] } });
 }
 async function download(req, env, fy, id) {
   const u = await me(req, env), { st } = await loadState(env, fy);

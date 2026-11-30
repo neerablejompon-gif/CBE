@@ -24,7 +24,15 @@ async function fakeFetch(input, init = {}) {
   if (url.host === 'www.googleapis.com' && /\/drive\/v3\/files\/[^/]+\/export$/.test(url.pathname)) { exports.push(url.pathname.split('/')[4]); return new Response(new Uint8Array([80, 75, 3, 4]), { status: 200 }); }
   if (url.host === 'api.line.me') { lineCalls.push({ path: url.pathname, body: JSON.parse(init.body), retry: init.headers['x-line-retry-key'] }); return ok({}); }
   if (url.host === 'sheets.googleapis.com' && /^\/v4\/spreadsheets\/[^/]+:batchUpdate$/.test(url.pathname)) { // addSheet
-    const id = url.pathname.split('/')[3].split(':')[0]; for (const q of JSON.parse(init.body).requests) books[id][q.addSheet.properties.title] = [[]]; return ok({});
+    const id = url.pathname.split('/')[3].split(':')[0], replies = [];
+    for (const q of JSON.parse(init.body).requests) { if (q.addSheet) { books[id][q.addSheet.properties.title] = [[]]; replies.push({ addSheet: { properties: { sheetId: 7, title: q.addSheet.properties.title } } }); } else replies.push({}); }
+    return ok({ replies });
+  }
+  if (url.host === 'sheets.googleapis.com' && /^\/v4\/spreadsheets\/[^/:]+$/.test(url.pathname)) { // metadata
+    const id = url.pathname.split('/')[3]; return ok({ sheets: Object.keys(books[id]).map((t, i) => ({ properties: { sheetId: i, title: t } })) });
+  }
+  if (url.host === 'sheets.googleapis.com' && url.pathname.endsWith(':clear')) {
+    const [, id, rng] = /^\/v4\/spreadsheets\/([^/]+)\/values\/(.*):clear$/.exec(url.pathname), q = parseRange(decodeURIComponent(rng)); books[id][q.tab] = []; return ok({});
   }
   if (url.host === 'sheets.googleapis.com') {
     const [, id, rest] = /^\/v4\/spreadsheets\/([^/]+)\/values(.*)$/.exec(url.pathname), b = books[id];
@@ -172,6 +180,16 @@ await ok('target score per sub-issue goes to column D of the summary sheet (on s
   const r = await post('/api/save', rep, { fy: 2570, ops: [{ s: 'patch', k: 'RM|RM|1.1|self', v: 3.25 }], log: [] }); assert.equal(r.status, 200);
   const sum = books.formRM['1.สรุปรายงานผู้บริหาร']; assert.equal(sum[12][3], 3.25); assert.equal(sum[13][3], 2, 'untouched row keeps its value');
   sum[12][3] = 9; await call('/api/export?part=RM', { headers: { cookie: rep } }); assert.equal(sum[12][3], 3.25, 'export rewrites it');
+});
+await ok('export adds tab 3.ขั้นตอนรายระดับ: every step with plan and result rows, rebuilt each time', async () => {
+  const cs = [{ n: 'ประชุมคณะทำงาน', u: 'ครั้ง', mo: 'count', t: 4, p: [1, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0], r: [] }], gs = [{ n: 'ปรับปรุงคู่มือ', mo: 'pct', p: [0, 0, 50, 100], r: [] }];
+  assert.equal((await post('/api/save', rep, { fy: 2570, ops: [{ s: 'patch', k: 'RM|RM|1.1|2', v: { cs, gs } }], log: [] })).status, 200);
+  await call('/api/export?part=RM', { headers: { cookie: rep } }); await call('/api/export?part=RM', { headers: { cookie: rep } });
+  const t = books.formRM['3.ขั้นตอนรายระดับ'], flat = t.map(r => r.join('|')); assert.ok(t, 'tab created');
+  assert.equal(t[3][4], 'ขั้นตอน / กิจกรรม'); assert.equal(t[3][10], 'ต.ค.');
+  const i = flat.findIndex(r => r.includes('ประชุมคณะทำงาน')); assert.ok(i > 3); assert.equal(t[i][5], 'ส่วนงานเพิ่ม'); assert.equal(t[i][8], 4); assert.equal(t[i + 1][9], 'ผล'); assert.equal(t[i][22], 4, 'plan total'); assert.equal(t[i + 1][23], 0);
+  const j = flat.findIndex(r => r.includes('ปรับปรุงคู่มือ')); assert.equal(t[j][5], 'แผนปรับปรุง GAP'); assert.equal(t[j][6], 'ร้อยละความสำเร็จ'); assert.equal(t[j][8], 100);
+  assert.equal(flat.filter(r => r.includes('ประชุมคณะทำงาน')).length, 1, 'not duplicated by a second export');
 });
 await ok('excel export: the form sheet itself, after writing saved levels back; own indicator only', async () => {
   const r = await call('/api/export?part=RM', { headers: { cookie: rep } }); assert.equal(r.status, 200);
