@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-11-30.1">
+<meta name="cbe-build" content="2026-11-30.2">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -1355,6 +1355,12 @@ td, th, .trow, .pl td, .doc, .lib-head { border-color: var(--hair-in) !important
 .dv-part > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .dv-part b { font-size: 15px; }
 .dv-part .seg button .num { opacity: .7; font-size: 12px; margin-left: 2px; }
 .ih-facts .fact.part b small { font-size: 13px; color: var(--ink-3); font-weight: 600; }
+.tg-box.kids { grid-template-columns: minmax(0, 1fr) auto; }
+.tg-sum { text-align: right; } .tg-sum span { display: block; font-size: 12px; color: var(--ink-3); } .tg-sum b { font: 800 22px var(--num); color: var(--primary); }
+.tg-kids { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; }
+.tg-kid { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 10px; align-items: center; font-size: 13.5px; }
+.tg-kid small { display: block; color: var(--ink-3); font-size: 12px; } .tg-kid .input { font: 700 16px var(--num); min-height: 40px; }
+.tg-f { grid-column: 1 / -1; font: 600 12.5px var(--num); color: var(--ink-2); background: var(--field); padding: 6px 10px; border-radius: 8px; overflow-x: auto; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -1392,6 +1398,12 @@ var IND_DEF = [
 ];
 var PART_NAME = { CM: ['การมุ่งเน้นลูกค้า', 'Customer Management'] };
 // Indicator/part targets approved per fiscal year (2570: วาระ 4.1 แผน CBE ปีบัญชี 2570 · SCM = .5 SM + .5 CM, KM&IM = .4 KM + .6 IM, average of 8 = 2.5050)
+// Sub-issues scored from weighted sub-items (คะแนนเป้าหมายรายข้อย่อย): score = Σ(item weight × item score) ÷ Σ item weight.
+// SM FY2570 (แบบคำนวณคะแนน SM 70): 3.1, 3.2 and 3.3 each split into sub-items; their weights add up to the sub-issue weight
+var SUB_KIDS = { 2570: { SM: {
+  '3.1': [['3.1.1', 'การจัดลำดับความสำคัญของผู้มีส่วนได้ส่วนเสีย', 5], ['3.1.2', 'การกำหนดระดับและรูปแบบการสร้างความสัมพันธ์', 5], ['3.1.3', 'การจัดทำแผนปฏิบัติการประจำปีด้านการสร้างความสัมพันธ์', 5]],
+  '3.2': [['3.2.1', 'การยกระดับความสามารถ', 5], ['3.2.2', 'การระบุและเตรียมความพร้อม', 5]],
+  '3.3': [['3.3.1', 'การติดตามและประเมินผล', 3], ['3.3.2', 'การรายงานผล', 3], ['3.3.3', 'การเรียนรู้และปรับปรุง', 4]] } } };
 var TARGETS = { 2570: { CG: 2.7695, SP: 2.4962, RM: 2.4950, SM: 2.8025, CM: 1.7101, DT: 2.2500, HCM: 3.0227, KM: 2.3800, IM: 1.5800, IA: 2.8500 } };
 // Past SE-AM results: only RM is known (from the reference mock-up); others are imported by admin
 var HISTORY = { RM: { 2565: 1.94, 2566: 1.98, 2567: 2.115, 2568: 2.29 } };
@@ -1530,7 +1542,8 @@ function buildPart(key, forms, fy) {
     }); });
     var ss = seedSubs[s.code];
     return { part: key, code: s.code, topic: s.code.split('.')[0], name: ss ? ss[1] : s.name, weight: s.weight || (ss ? ss[2] : 0) || (assumed ? 50 / subs.length : 0),
-      self: s.score, levels: Object.keys(byLv).sort().map(function (k) { return byLv[k]; }).slice(0, 5) };
+      self: s.score, kids: (((SUB_KIDS[fy] || {})[key] || {})[s.code] || null) && SUB_KIDS[fy][key][s.code].map(function (k) { return { code: k[0], name: k[1], weight: k[2], self: null }; }),
+      levels: Object.keys(byLv).sort().map(function (k) { return byLv[k]; }).slice(0, 5) };
   });
   return { key: key, name: (PART_NAME[key] || [seed.name])[0] || f.title, en: (PART_NAME[key] || [0, seed.en])[1] || '', owner: seed.owner || f.owner || 'ผู้รับผิดชอบตัวชี้วัด',
     target: (TARGETS[fy] || {})[key] != null ? TARGETS[fy][key] : seed.target != null ? seed.target : f.target, topics: topics, subs: out, assumedWeights: assumed };
@@ -1569,7 +1582,10 @@ if (!LOG) LOG = [
 function lvKey(s, L) { return s.uid + '|' + L.level; }
 function applyPatches() {
   INDS.forEach(function (I) { I.subs.forEach(function (s) {
-    if (P[s.uid + '|self'] != null) s.self = P[s.uid + '|self'];
+    if (s.kids) { s.kids.forEach(function (k) { k.self = P[kidKey(s, k)] != null ? +P[kidKey(s, k)] : null; }); kidsApply(s);
+      // a score entered for the whole sub-issue before it was split counts until the first sub-item is filled
+      s.legacy = s.kids.every(function (k) { return k.self == null; }) && P[s.uid + '|self'] != null; if (s.legacy) s.self = +P[s.uid + '|self']; }
+    else if (P[s.uid + '|self'] != null) s.self = P[s.uid + '|self'];
     s.levels.forEach(function (L) { var p = P[lvKey(s, L)]; if (!p) return;
       ['narrative', 'action', 'actionSrc', 'gapPct', 'gapNote', 'gapPlan', 'gapRes', 'gapUnit', 'remark', 'note'].forEach(function (k) { if (k in p) L[k] = p[k]; });
       if (p.mr) p.mr.forEach(function (m, i) { if (L.mr[i]) { L.mr[i].has = m[0]; L.mr[i].evidence = m[1]; L.mr[i].files = m[2] || []; } });
@@ -1666,7 +1682,16 @@ function lvIssues(L, m, monthly) {
   return out;
 }
 function subSys(s, m) { var n = 0; for (var i = 0; i < s.levels.length; i++) { if (lvIssues(s.levels[i], m).length) break; n++; } return n; }
-function subScore(s, m) { return s.self != null ? +s.self : subSys(s, m); }
+function subScore(s, m) {
+  if (s.self != null) return +s.self;
+  // some sub-items filled: the rest count at the evidence-backed score for now
+  if (s.kids && s.kids.some(function (k) { return k.self != null; })) { var sy = subSys(s, m); return sum(s.kids.map(function (k) { return k.weight * (k.self != null ? k.self : sy); })) / sum(s.kids.map(function (k) { return k.weight; })); }
+  return subSys(s, m);
+}
+function kidKey(s, k) { return s.uid + '|' + k.code + '|self'; } // ends in |self: the server treats it like the sub-issue target score
+// The sub-issue target score exists once every sub-item has one
+function kidsApply(s) { s.self = s.kids.every(function (k) { return k.self != null; }) ? sum(s.kids.map(function (k) { return k.weight * k.self; })) / sum(s.kids.map(function (k) { return k.weight; })) : null; }
+function kidsFormula(s) { var w = sum(s.kids.map(function (k) { return k.weight; })); return '(' + s.kids.map(function (k) { return (k.self != null ? fmt(k.self) : '–') + '×' + fmt(k.weight, 0); }).join(' + ') + ') ÷ ' + fmt(w, 0) + ' = ' + (s.self != null ? fmt(s.self) : '–'); }
 var CACHE = {};
 function indCalc(I, m) {
   var k = I.fy + I.code + m; if (CACHE[k]) return CACHE[k];
@@ -2630,7 +2655,7 @@ function vDashBody(I, c) {
     '<div class="grid">' + scoreRing(I, c) + kp + '</div>' + fcPanel(I) + parts +
     '<div class="grid"><div class="panel glass c7 rise" style="--i:6"><div class="panel-head"><div><h2>ความก้าวหน้า' + (gran() === 'q' ? 'รายไตรมาส' : 'รายเดือน') + '</h2><p class="sub">% ของเป้าหมายทั้งปี · เส้น = สะสม · แท่ง = ทำได้ใน' + (gran() === 'q' ? 'ไตรมาส' : 'เดือน') + 'นั้น</p></div></div>' + cumChart(I) + '</div>' + gapPanel(I, m) + '</div>' + scoreSec +
     heat +
-    '<details class="method glass"><summary>' + ico('info', 18) + 'วิธีคำนวณคะแนน</summary><p>ผู้รายงานกรอกเฉพาะคะแนนเป้าหมาย ณ สิ้นปีบัญชี (คะแนนคาดการณ์) ของแต่ละประเด็นย่อย ระบบคำนวณที่เหลือให้ตามสูตรสถิติคะแนนตัวชี้วัด: คะแนนตัวชี้วัด = Σ(น้ำหนักประเด็น × คะแนนเป้าหมาย) ÷ Σน้ำหนัก' + (I.share ? ' แล้วรวมแต่ละแบบฟอร์มตามสัดส่วน ' + I.parts.map(function (p) { return p.key + ' ' + Math.round(I.share[p.key] * 100) + '%'; }).join(' + ') : '') + ' · ประเด็นที่ยังไม่กรอกใช้คะแนนที่หลักฐานรองรับแทนชั่วคราว · คะแนนที่หลักฐานรองรับนับระดับต่อเนื่องจากระดับ 1 ที่ผลครบตามแผน มีผลการดำเนินงาน และติ๊กหลักฐานครบ · "ขยับ 1 ระดับ" = น้ำหนักประเด็น ÷ น้ำหนักรวม' + (I.assumed ? ' · แบบฟอร์ม CM ยังไม่มีน้ำหนักประเด็นและคะแนนเป้าหมาย จึงใช้น้ำหนักเฉลี่ยชั่วคราวและคะแนนที่หลักฐานรองรับแทน' : '') + '</p></details></div>';
+    '<details class="method glass"><summary>' + ico('info', 18) + 'วิธีคำนวณคะแนน</summary><p>ผู้รายงานกรอกเฉพาะคะแนนเป้าหมาย ณ สิ้นปีบัญชี (คะแนนคาดการณ์) ของแต่ละประเด็นย่อย ระบบคำนวณที่เหลือให้ตามสูตรสถิติคะแนนตัวชี้วัด: คะแนนตัวชี้วัด = Σ(น้ำหนักประเด็น × คะแนนเป้าหมาย) ÷ Σน้ำหนัก' + (I.share ? ' แล้วรวมแต่ละแบบฟอร์มตามสัดส่วน ' + I.parts.map(function (p) { return p.key + ' ' + Math.round(I.share[p.key] * 100) + '%'; }).join(' + ') : '') + ' · ประเด็นที่ยังไม่กรอกใช้คะแนนที่หลักฐานรองรับแทนชั่วคราว · คะแนนที่หลักฐานรองรับนับระดับต่อเนื่องจากระดับ 1 ที่ผลครบตามแผน มีผลการดำเนินงาน และติ๊กหลักฐานครบ · "ขยับ 1 ระดับ" = น้ำหนักประเด็น ÷ น้ำหนักรวม' + (I.assumed ? ' · แบบฟอร์ม CM ยังไม่มีน้ำหนักประเด็นและคะแนนเป้าหมาย จึงใช้น้ำหนักเฉลี่ยชั่วคราวและคะแนนที่หลักฐานรองรับแทน' : '') + (I.subs.some(function (s) { return s.kids; }) ? ' · ประเด็น ' + I.subs.filter(function (s) { return s.kids; }).map(function (s) { return s.label; }).join(', ') + ' คิดจากข้อย่อย: คะแนนประเด็น = Σ(น้ำหนักข้อย่อย × คะแนนข้อย่อย) ÷ น้ำหนักประเด็น (ตามแบบคำนวณคะแนน SM ปีบัญชี 2570)' : '') + '</p></details></div>';
 }
 function cumChart(I) {
   var W = 640, H = 250, P = { l: 52, r: 14, t: 14, b: 32 }, tgt = 0, plan = [], res = [];
@@ -2814,7 +2839,7 @@ function vReport(I) {
       (FY === CUR_FY ? '<button class="linkbtn" data-act="prev-year-lv">' + ico('history', 13) + ' ดูผลปี ' + CLOSED_FY + ' ของประเด็นนี้ (ระดับ ' + L.level + ')</button>' : '') + '</div>' +
       '<div class="facts"><div class="fact"><span>น้ำหนัก</span><b>' + fmt(s.weight, s.weight % 1 ? 2 : 0) + '</b></div>' +
       '<div class="fact target-fact"><span>คะแนนเป้าหมาย ณ สิ้นปีบัญชี</span><b class="num">' + (s.self != null ? fmt(+s.self) : '–') + '</b>' +
-        (s.self == null ? '<small class="warn">ยังไม่กรอก · ใช้คะแนนหลักฐานแทน</small>' : '') +
+        (s.kids ? '<small class="muted">จากข้อย่อย ' + s.kids.length + ' ข้อ' + (s.self == null ? ' · <span class="warn">กรอกแล้ว ' + s.kids.filter(function (k) { return k.self != null; }).length + '/' + s.kids.length + '</span>' : '') + '</small>' : s.self == null ? '<small class="warn">ยังไม่กรอก · ใช้คะแนนหลักฐานแทน</small>' : '') +
         '<button class="linkbtn" data-tab="plan" data-pick="' + esc(s.uid) + '|' + s.levels[0].level + '">' + ico('edit', 12) + (ed ? (s.self == null ? 'กรอกที่หน้าแผน' : 'แก้ที่หน้าแผน') : 'ดูที่หน้าแผน') + '</button></div>' +
       '<div class="fact"><span>คะแนนที่หลักฐานรองรับ</span><b class="' + (sys < Math.floor(sc) ? 'warn' : 'ok') + '">' + sys + '</b></div></div></div>' +
     lvTabs +
@@ -2932,6 +2957,11 @@ function planEditor(I, kind) {
   var tgt = kind === 'gs' ? '' : !first ? '<div class="tg-ro"><span>คะแนนเป้าหมาย ณ สิ้นปีบัญชี · ประเด็น ' + esc(c.s.label) + '</span><b class="num">' + (c.s.self != null ? fmt(+c.s.self) : '–') + '</b>' +
       '<button class="linkbtn" data-pick="' + esc(c.s.uid) + '|' + c.s.levels[0].level + '">' + ico('edit', 12) + (c.s.self == null ? 'กรอกที่ระดับ ' : 'แก้ที่ระดับ ') + c.s.levels[0].level + '</button></div>' : '<div class="tg-box"><div><label class="label" for="self" style="margin:0">คะแนนเป้าหมาย ณ สิ้นปีบัญชี · ประเด็น ' + esc(c.s.label) + '</label><small class="muted">กรอกครั้งเดียวต่อประเด็น (0.0000–5.0000) · หลักฐานรองรับตอนนี้ <b class="num">' + sys + '</b>' + (c.I.target != null ? ' · เป้าหมายตัวชี้วัด <b class="num">' + fmt(c.I.target) + '</b>' : '') + '</small></div>' +
     '<input class="input num" id="self" type="number" min="0" max="5" step="0.0001" inputmode="decimal" placeholder="0.0000–5.0000" value="' + (c.s.self != null ? +c.s.self : '') + '"' + (ed ? '' : ' disabled') + '></div>';
+  if (tgt && first && c.s.kids) tgt = '<div class="tg-box kids"><div><label class="label" style="margin:0">คะแนนเป้าหมาย ณ สิ้นปีบัญชี · ประเด็น ' + esc(c.s.label) + '</label><small class="muted">กรอกรายข้อย่อย (0.0000–5.0000) ระบบคำนวณคะแนนประเด็นตามน้ำหนัก · หลักฐานรองรับตอนนี้ <b class="num">' + sys + '</b></small></div>' +
+    '<div class="tg-sum"><span>คะแนนประเด็น</span><b class="num">' + (c.s.self != null ? fmt(c.s.self) : '–') + '</b></div>' +
+    '<div class="tg-kids">' + c.s.kids.map(function (k) { return '<label class="tg-kid"><span><b class="code">' + esc(k.code) + '</b> ' + esc(k.name) + '<small>น้ำหนัก ' + fmt(k.weight, 0) + '</small></span>' +
+      '<input class="input num" id="kid-' + esc(k.code) + '" data-kid="' + esc(k.code) + '" aria-label="คะแนนเป้าหมาย ' + esc(k.code) + '" type="number" min="0" max="5" step="0.0001" inputmode="decimal" placeholder="0.0000" value="' + (k.self != null ? k.self : '') + '"' + (ed ? '' : ' disabled') + '></label>'; }).join('') + '</div>' +
+    (c.s.legacy ? '<p class="small warn" style="grid-column:1/-1;margin:0">' + ico('info', 13) + ' ตอนนี้ใช้คะแนนเดิมที่กรอกทั้งประเด็นไว้ (' + fmt(c.s.self) + ') จนกว่าจะกรอกรายข้อย่อย</p>' : '<code class="tg-f">' + esc(c.s.label) + ' = ' + kidsFormula(c.s) + '</code>') + '</div>';
   return '<div class="panel glass pe-panel" id="pe-panel"><div class="panel-head"><div style="min-width:0"><div class="pe-eye"><span class="code">' + esc(c.s.label) + '</span><b>ระดับ ' + c.L.level + '</b>' + (kind === 'gs' ? '<span class="sp-tag own">แผนปรับปรุง GAP</span>' : '<span class="sp-tag form">แผนการดำเนินงาน</span>') + '</div><h3 style="margin:4px 0 0">' + esc(c.s.name) + '</h3></div>' +
       '<div class="toolbar"><button class="btn sm" data-open="' + c.s.uid + '|' + c.L.level + '">' + ico('report', 15) + 'ไปหน้ารายงานผล</button><button class="icon-btn" data-pick="" aria-label="ปิดตัวแก้ไขแผน">' + ico('x') + '</button></div></div>' +
     tgt + (kind === 'gs' ? gapBox(c.L) + '<label class="label" for="ac">แนวทางปรับปรุง / กิจกรรม</label><textarea id="ac" class="act-box" data-f="action" rows="3" placeholder="แนวทางปรับปรุงตามข้อเสนอแนะข้างต้น หรือที่ส่วนงานกำหนดเอง"' + (ae ? '' : ' disabled') + '>' + esc(c.L.action) + '</textarea>'
@@ -3592,9 +3622,15 @@ document.addEventListener('change', function (e) {
   if (d.file != null) { addFiles(+d.file, t.files); return; }
   if (t.id === 'ruleSel') { S.rule = t.value; S.fid = null; return render(); }
   if (t.id === 'partSel') { S.rpart = t.value; S.fid = null; return render(); }
-  if (t.id === 'self') {
+  if (t.id === 'self' || (d.kid && t.id.indexOf('kid-') === 0)) {
     var c = lvCtx(), raw = t.value.trim(), v = raw === '' ? null : Math.round(Math.min(5, Math.max(0, +raw)) * 1e4) / 1e4;
     if (!c || !canEdit(c.I, c.s) || (raw !== '' && isNaN(+raw))) return render();
+    if (d.kid && c.s.kids) {
+      var kd = c.s.kids.filter(function (k) { return k.code === d.kid; })[0]; if (!kd) return render();
+      kd.self = v; kidsApply(c.s); c.s.legacy = false; delete RUNS[c.I.code];
+      if (v == null) delete P[kidKey(c.s, kd)]; else P[kidKey(c.s, kd)] = v;
+      store('patch' + FY, P); logIt((v == null ? 'ล้างคะแนนเป้าหมายสิ้นปี ' + kd.code : 'กรอกคะแนนเป้าหมายสิ้นปี ' + kd.code + ' = ' + fmt(v)) + (c.s.self != null ? ' (' + c.s.label + ' = ' + fmt(c.s.self) + ')' : '')); return render();
+    }
     c.s.self = v; delete RUNS[c.I.code];
     if (v == null) delete P[c.s.uid + '|self']; else P[c.s.uid + '|self'] = v;
     store('patch' + FY, P); logIt((v == null ? 'ล้างคะแนนเป้าหมายสิ้นปี ' + c.s.label : 'กรอกคะแนนเป้าหมายสิ้นปี ' + c.s.label + ' = ' + fmt(v))); return render();

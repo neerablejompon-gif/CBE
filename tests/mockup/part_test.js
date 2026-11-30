@@ -24,5 +24,10 @@ const p = k => ({ s: 'patch', k, v: { narrative: 'x' } });
   assert.strictEqual(vm.runInContext('wfInd', ctx)(st({ 'KMIM|KM': 'approved', 'KMIM|IM': 'approved' }), 'KMIM'), 'approved');
   assert.strictEqual(vm.runInContext('wfOf', ctx)(st({ KMIM: 'draft' }), 'KMIM', 'KM'), 'draft');
   console.log('✓ indicator summary: any part waiting → submitted, all approved → approved');
+  // SM sub-item target scores (SCM|SM|3.1|3.1.1|self) are stored like a sub-issue target score
+  const kid = { s: 'patch', k: 'SCM|SM|3.1|3.1.1|self', v: 3 };
+  await check(sm, st({}), kid); await assert.rejects(check(cm, st({}), kid), e => e.status === 403); await assert.rejects(check(sm, st({ 'SCM|SM': 'submitted' }), kid), e => e.status === 409);
+  await assert.rejects(check(aud, st({}), kid), e => e.status === 403);
+  console.log('✓ SM sub-item target score: SM reporter only, locked once SM is submitted');
   console.log('ALL PASS');
 })().catch(e => { console.error('FAIL', e); process.exit(1); });
