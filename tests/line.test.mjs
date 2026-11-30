@@ -56,7 +56,7 @@ function reset(cfg) {
   books.sys = { users: [['id', 'role', 'ind', 'part', 'name'], ['3002', 'reporter', 'RM', '', 'สมชาย RM'], ['1000', 'audit', '', '', 'กปม. ทดสอบ']],
     forms: [['fy', 'code', 'id'], ['2570', 'RM', 'formRM']], state: [['fy', 'store', 'key', 'value', 'by', 'at']].concat(cfg ? [['2570', 'cfg', 'plan', JSON.stringify(cfg), '1000', 'x']] : []),
     log: [['at', 'id', 'who', 'what']], line: [['id', 'line_user', 'linked_at', 'code', 'code_exp']], ...(books.sys && books.sys.auth ? { auth: books.sys.auth } : {}) };
-  books.formRM = { "1.สรุปรายงานผู้บริหาร": [], '2.ผลตามเกณฑ์และ GAP': formRows.map(r => r.slice()) };
+  books.formRM = { "1.สรุปรายงานผู้บริหาร": Array.from({ length: 12 }, () => []).concat([['1.1', 'การกำหนดนโยบาย', 10, 2], ['1.2', 'การติดตามผล', 10, 2]]), '2.ผลตามเกณฑ์และ GAP': formRows.map(r => r.slice()) };
   lineCalls.length = 0;
 }
 const pending = [];
@@ -167,6 +167,11 @@ await ok('webhook error → apology reply instead of silence', async () => {
 await ok('password change is announced on LINE when linked', async () => {
   lineCalls.length = 0; const r = await post('/api/password', rep, { current: 'Rubber2570x', next: 'Rubber2570y' }); rep = cookieOf(r); PW['3002'] = 'Rubber2570y';
   const push = lineCalls.find(c => c.path === '/v2/bot/message/push'); assert.equal(push.body.to, 'U-rep'); assert.match(push.body.messages[0].altText, /รหัสผ่านถูกเปลี่ยน/);
+});
+await ok('target score per sub-issue goes to column D of the summary sheet (on save and on export)', async () => {
+  const r = await post('/api/save', rep, { fy: 2570, ops: [{ s: 'patch', k: 'RM|RM|1.1|self', v: 3.25 }], log: [] }); assert.equal(r.status, 200);
+  const sum = books.formRM['1.สรุปรายงานผู้บริหาร']; assert.equal(sum[12][3], 3.25); assert.equal(sum[13][3], 2, 'untouched row keeps its value');
+  sum[12][3] = 9; await call('/api/export?part=RM', { headers: { cookie: rep } }); assert.equal(sum[12][3], 3.25, 'export rewrites it');
 });
 await ok('excel export: the form sheet itself, after writing saved levels back; own indicator only', async () => {
   const r = await call('/api/export?part=RM', { headers: { cookie: rep } }); assert.equal(r.status, 200);
