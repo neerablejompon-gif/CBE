@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-01.1">
+<meta name="cbe-build" content="2026-12-01.2">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -1362,6 +1362,7 @@ td, th, .trow, .pl td, .doc, .lib-head { border-color: var(--hair-in) !important
 .tg-kid { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 10px; align-items: center; font-size: 13.5px; }
 .tg-kid small { display: block; color: var(--ink-3); font-size: 12px; } .tg-kid .input { font: 700 16px var(--num); min-height: 40px; }
 .tg-f { grid-column: 1 / -1; font: 600 12.5px var(--num); color: var(--ink-2); background: var(--field); padding: 6px 10px; border-radius: 8px; overflow-x: auto; white-space: nowrap; }
+.xl-btn svg { color: #107C41; }
 </style>
 </head>
 <body>
@@ -1422,6 +1423,7 @@ var ICONS = {
   send: 'M22 2 11 13M22 2l-7 20-4-9-9-4z',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3',
   file: 'M14 3H6v18h12V7zM14 3v4h4',
+  download: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14',
   chev: 'M9 6l6 6-6 6',
   undo: 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',
   target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
@@ -2030,6 +2032,24 @@ function pwReset() {
     .then(function (j) { inp.value = ''; logIt('รีเซ็ตรหัสผ่านของ ' + id); toast('รีเซ็ตรหัสผ่านของ ' + id + (j.name ? ' ' + j.name : '') + ' แล้ว', 'check'); })
     .catch(function (j) { toast((j && j.error) || 'รีเซ็ตไม่สำเร็จ', 'alert'); });
 }
+/* ---------- Excel export: the form sheet as stored (same layout as the database sheet), per form ---------- */
+function exportBtns(I) {
+  if (FY !== CUR_FY) return '';
+  return I.parts.map(function (p) { return '<button class="btn sm xl-btn" data-act="xl-export" data-part="' + p.key + '"' + (S.xlBusy === p.key ? ' disabled' : '') + ' title="ดาวน์โหลดแบบฟอร์ม ' + p.key + ' เป็น Excel (หน้าตาเหมือนชีตฐานข้อมูล พร้อมข้อมูลล่าสุดในระบบ)">' +
+    ico('download', 15) + (S.xlBusy === p.key ? 'กำลังเตรียมไฟล์…' : 'Excel' + (I.parts.length > 1 ? ' ' + p.key : '')) + '</button>'; }).join('');
+}
+function xlExport(part) {
+  if (!API) return toast('Mockup: ระบบจริงจะดาวน์โหลดแบบฟอร์ม ' + part + ' เป็น Excel', 'download');
+  S.xlBusy = part; render();
+  flush(); SENDING.then(function () { return fetch('/api/export?part=' + encodeURIComponent(part), { credentials: 'same-origin' }); })
+    .then(function (r) {
+      if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw j; });
+      var cd = r.headers.get('content-disposition') || '', m = /filename\*=UTF-8''([^;]+)/.exec(cd), name = m ? decodeURIComponent(m[1]) : 'CBE ' + part + '.xlsx';
+      return r.blob().then(function (b) { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500); toast('ดาวน์โหลด ' + name, 'download'); logIt('ส่งออก Excel ' + part); });
+    })
+    .catch(function (j) { toast((j && j.error) || 'ส่งออกไม่สำเร็จ ลองใหม่อีกครั้ง', 'alert'); })
+    .then(function () { S.xlBusy = null; render(); });
+}
 function lineDialog() {
   if (!S.lineDlg) return '';
   var l = lineSt(), c = S.lineCode, body;
@@ -2431,7 +2451,7 @@ function vInd(I) {
     '<div class="meta-line"><span>ตัวชี้วัด <b>' + I.no + ' · ' + esc(I.label) + '</b></span><span>ผู้รับผิดชอบ <b>' + esc(I.owner) + '</b></span>' + chip(WF[w]) +
       '<span>ครบกำหนด <b>' + thDate(deadline()) + '</b>' + (od > 0 && ['draft', 'returned'].indexOf(w) > -1 ? ' <span class="chip bad">เลย ' + od + ' วัน</span>' : '') + '</span></div></div>' +
     '<div class="ctrls" style="border:0;padding:0"><div class="ih-facts"><div class="fact"><span>คะแนนเป้าหมาย ณ สิ้นปี' + (isSplit(I) ? ' (รวม)' : '') + '</span><b class="num">' + fmt(c.score) + '</b></div>' + (I.target != null ? '<div class="fact"><span>เป้าหมายตัวชี้วัด' + (isSplit(I) ? ' (รวม)' : '') + '</span><b class="num ' + (c.score >= I.target ? 'ok' : 'warn') + '">' + fmt(I.target) + '</b></div>' : '') +
-      (isSplit(I) ? c.parts.map(function (p) { var tg = p.p.target; return '<div class="fact part"><span>' + p.p.key + ' · คะแนน / เป้าหมาย</span><b class="num' + (tg != null ? (p.score >= tg ? ' ok' : ' warn') : '') + '">' + fmt(p.score) + '<small> / ' + (tg != null ? fmt(tg) : '–') + '</small></b></div>'; }).join('') : '') + '</div><div class="acts">' + (S.tab === ov || S.tab === 'history' ? '<div class="seg ov-seg" role="group" aria-label="มุมมองภาพรวมตัวชี้วัด"><button data-tab="' + ov + '" aria-pressed="' + (S.tab === ov) + '">' + ico('target', 15) + 'ปีปัจจุบัน</button><button data-tab="history" aria-pressed="' + (S.tab === 'history') + '">' + ico('history', 15) + 'ผลการดำเนินงานที่ผ่านมา</button></div>' : '') + (acts || '') + '</div></div></div>' +
+      (isSplit(I) ? c.parts.map(function (p) { var tg = p.p.target; return '<div class="fact part"><span>' + p.p.key + ' · คะแนน / เป้าหมาย</span><b class="num' + (tg != null ? (p.score >= tg ? ' ok' : ' warn') : '') + '">' + fmt(p.score) + '<small> / ' + (tg != null ? fmt(tg) : '–') + '</small></b></div>'; }).join('') : '') + '</div><div class="acts">' + (S.tab === ov || S.tab === 'history' ? '<div class="seg ov-seg" role="group" aria-label="มุมมองภาพรวมตัวชี้วัด"><button data-tab="' + ov + '" aria-pressed="' + (S.tab === ov) + '">' + ico('target', 15) + 'ปีปัจจุบัน</button><button data-tab="history" aria-pressed="' + (S.tab === 'history') + '">' + ico('history', 15) + 'ผลการดำเนินงานที่ผ่านมา</button></div>' : '') + exportBtns(I) + (acts || '') + '</div></div></div>' +
     (S.returning ? '<div class="return-box"><label class="label" for="retReason" style="margin:0">เหตุผลการส่งกลับ (ผู้รายงานจะเห็นข้อความนี้)</label><textarea id="retReason" rows="2" placeholder="เช่น ระดับ 3 ของ 2.1 ยังไม่แนบรายงานการประชุมคณะกรรมการ"></textarea><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn sm" data-act="cancel-return">ยกเลิก</button><button class="btn sm primary" data-act="confirm-return">ยืนยันส่งกลับ</button></div></div>' : '') +
     returned + (rep ? '' : '<div class="tabs" role="tablist">' + tabs.map(function (t) { return '<button class="tab" role="tab" data-tab="' + t[0] + '" aria-selected="' + (S.tab === t[0] || (t[0] === 'dash' && S.tab === 'history')) + '">' + ico(t[2], 16) + t[1] + '</button>'; }).join('') + '</div>') + '</div>';
   return '<section class="view">' + head + { dash: vDash, score: vDash, plan: vPlan, report: vReport, gap: vGap, evidence: vEvidence, history: vHistory }[S.tab](I, c) + '</section>';
@@ -3387,6 +3407,7 @@ document.addEventListener('click', function (e) {
   if (d.ev != null) { var wasEv = S.ev; S.ev = d.ev || null; S.evf = 0; S.evEnter = !!S.ev && !wasEv; render(); var ep = document.querySelector('.ev-drawer .pe-panel'); if (ep) ep.focus({ preventScroll: true }); return; }
   if (d.evf != null) { S.evf = +d.evf; return render(); }
   if (d.act === 'ev-close') { var back = S.ev; S.ev = null; render(); var rb = back && document.querySelector('[data-ev="' + back + '"]'); if (rb) rb.focus(); return; }
+  if (d.act === 'xl-export') return xlExport(d.part);
   if (d.act === 'pw-open') { S.pwDlg = true; closeUmenu(); S.sheet = null; render(); var f = $('#pcur'); if (f) f.focus(); return; }
   if (d.act === 'pw-close') { S.pwDlg = false; return render(); }
   if (d.act === 'pw-reset') return pwReset();

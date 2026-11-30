@@ -16,11 +16,12 @@ function parseRange(r) {
   const m = /^'?((?:[^'!]|'')+?)'?(?:!([A-Z]+)(\d+)(?::([A-Z]+)(\d*))?)?$/.exec(r);
   return { tab: m[1].replace(/''/g, "'"), c1: m[2] ? col(m[2]) : 1, r1: m[3] ? +m[3] : 1, c2: m[4] ? col(m[4]) : 99, r2: m[5] ? +m[5] : null };
 }
-const books = {}, lineCalls = [];
+const books = {}, lineCalls = [], exports = [];
 const pad = (row, n) => { while (row.length < n) row.push(''); return row; };
 async function fakeFetch(input, init = {}) {
   const url = new URL(input), method = init.method || 'GET', ok = b => new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } });
   if (url.host === 'oauth2.googleapis.com') return ok({ access_token: 'tok' });
+  if (url.host === 'www.googleapis.com' && /\/drive\/v3\/files\/[^/]+\/export$/.test(url.pathname)) { exports.push(url.pathname.split('/')[4]); return new Response(new Uint8Array([80, 75, 3, 4]), { status: 200 }); }
   if (url.host === 'api.line.me') { lineCalls.push({ path: url.pathname, body: JSON.parse(init.body), retry: init.headers['x-line-retry-key'] }); return ok({}); }
   if (url.host === 'sheets.googleapis.com' && /^\/v4\/spreadsheets\/[^/]+:batchUpdate$/.test(url.pathname)) { // addSheet
     const id = url.pathname.split('/')[3].split(':')[0]; for (const q of JSON.parse(init.body).requests) books[id][q.addSheet.properties.title] = [[]]; return ok({});
@@ -166,6 +167,14 @@ await ok('webhook error → apology reply instead of silence', async () => {
 await ok('password change is announced on LINE when linked', async () => {
   lineCalls.length = 0; const r = await post('/api/password', rep, { current: 'Rubber2570x', next: 'Rubber2570y' }); rep = cookieOf(r); PW['3002'] = 'Rubber2570y';
   const push = lineCalls.find(c => c.path === '/v2/bot/message/push'); assert.equal(push.body.to, 'U-rep'); assert.match(push.body.messages[0].altText, /รหัสผ่านถูกเปลี่ยน/);
+});
+await ok('excel export: the form sheet itself, after writing saved levels back; own indicator only', async () => {
+  const r = await call('/api/export?part=RM', { headers: { cookie: rep } }); assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-type'), /spreadsheetml/); assert.match(decodeURIComponent(r.headers.get('content-disposition')), /CBE 2570 RM รายงานผล .+\.xlsx/);
+  assert.deepEqual([...new Uint8Array(await r.arrayBuffer())].slice(0, 2), [80, 75]); assert.equal(exports.at(-1), 'formRM');
+  assert.equal((await call('/api/export?part=SM', { headers: { cookie: rep } })).status, 403);
+  assert.equal((await call('/api/export?part=XX', { headers: { cookie: rep } })).status, 400);
+  assert.ok(books.sys.log.some(x => x[3] === 'ส่งออก Excel RM'));
 });
 await ok('notify needs the cron key', async () => {
   const r = await call('/api/notify?day=1', { method: 'POST' }); assert.equal(r.status, 401);

@@ -62,6 +62,7 @@ export default {
       if (path === '/api/line/webhook' && req.method === 'GET') return json({ secret: !!env.LINE_CHANNEL_SECRET, token: !!env.LINE_CHANNEL_TOKEN, addUrl: !!env.LINE_ADD_URL, cronKey: !!env.CRON_KEY });
       if (/^\/api\/line\/(code|status|unlink|test)$/.test(path) && req.method === 'POST') return json(await lineApi(req, env, path.slice(10)));
       if (path === '/api/notify' && req.method === 'POST') return json(await notify(req, env, fy));
+      if (path === '/api/export' && req.method === 'GET') return await exportForm(req, env, fy);
       if (path === '/api/file' && req.method === 'POST') return json(await upload(req, env, fy));
       if (path.startsWith('/api/file/')) return await download(req, env, fy, path.slice(10));
       if (path.startsWith('/api/')) return new Response('Not found', { status: 404 });
@@ -803,6 +804,24 @@ async function upload(req, env, fy) {
   return { id, url: '/api/file/' + id };
 }
 // Files are served only to people who can see the indicator that references them
+// Excel export: the form sheet itself (same layout, formatting and formulas as the database sheet), after writing
+// every level saved in the system back into it, so the file matches what the app shows
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+async function exportForm(req, env, fy) {
+  const u = await me(req, env), part = str(new URL(req.url).searchParams.get('part')).toUpperCase();
+  const ind = Object.keys(IND_PARTS).find(k => IND_PARTS[k].includes(part));
+  if (!ind) fail(400, 'ไม่รู้จักแบบฟอร์ม ' + part);
+  if (u.role === 'reporter' && ind !== u.ind) fail(403, 'ส่งออกได้เฉพาะตัวชี้วัดของตน');
+  const f = (await system(env)).forms.find(x => x.fy === fy && x.code === part);
+  if (!f) fail(404, 'ยังไม่ได้ผูกแบบฟอร์ม ' + part + ' ปีบัญชี ' + fy);
+  const { st } = await loadState(env, fy), pre = ind + '|' + part + '|';
+  const ops = Object.keys(st.patch).filter(k => k.startsWith(pre) && !k.endsWith('|self') && st.patch[k]).map(k => ({ s: 'patch', k, v: st.patch[k] }));
+  try { await mirror(env, fy, ops); } catch (e) { console.error('export mirror', e.stack || e); } // still export what the sheet holds
+  const r = await g(env, `${DRIVE}${encodeURIComponent(f.id)}/export?mimeType=${encodeURIComponent(XLSX_MIME)}`);
+  const d = bkk(), name = `CBE ${fy} ${part} รายงานผล ${d.getUTCDate()} ${MONTHS[fyMonth(d)]} ${d.getUTCFullYear() + 543}.xlsx`;
+  await appendRows(env, env.SYSTEM_SHEET_ID, 'log!A:D', [[stamp(), u.id, label(u), 'ส่งออก Excel ' + part]]);
+  return new Response(r.body, { headers: { 'content-type': XLSX_MIME, 'content-disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(name), 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
+}
 async function download(req, env, fy, id) {
   const u = await me(req, env), { st } = await loadState(env, fy);
   let file = null, key = null;
