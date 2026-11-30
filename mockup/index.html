@@ -3149,14 +3149,14 @@ function refreshSteps() {
 // Plan cell input shared by the report page, the plan page and the GAP page
 function planIn(attrs, v, label) { return '<input type="number" min="0" step="any" inputmode="decimal" ' + attrs + ' value="' + (v || '') + '" aria-label="' + label + '">'; }
 function vGap(I) {
-  var m = S.month, gf = ['gap', 'noact', 'late'].indexOf(S.filter) > -1 ? S.filter : 'all', rows = [], other = 0, cnt = { all: 0, gap: 0, noact: 0, late: 0, plan: 0, act: 0 }, C = cols();
+  var m = S.month, gf = ['gap', 'noact', 'late'].indexOf(S.filter) > -1 ? S.filter : 'all', rows = [], cnt = { all: 0, gap: 0, noact: 0, late: 0, plan: 0, act: 0 }, C = cols();
   I.subs.forEach(function (s) { s.levels.forEach(function (L) {
     var gl = L.gsteps || [];
     if (lvOff(L)) return;
-    if (!L.gap && !(L.action || '').trim() && !gl.length) { other++; return; }
+    // every level can take an improvement plan, like the action-plan page; the มี GAP filter narrows to those with สคร. findings
     var gs = gapStat(L, m), hasAct = !!(L.action || '').trim();
-    cnt.all++; if (L.gap) cnt.gap++; if (!hasAct) cnt.noact++; else cnt.act++; if (gs === 'late') cnt.late++; if (gs) cnt.plan++;
-    if ((gf === 'gap' && !L.gap) || (gf === 'noact' && hasAct) || (gf === 'late' && gs !== 'late')) return;
+    cnt.all++; if (L.gap) cnt.gap++; if (hasAct) cnt.act++; else if (L.gap) cnt.noact++; if (gs === 'late') cnt.late++; if (gs) cnt.plan++;
+    if ((gf === 'gap' && !L.gap) || (gf === 'noact' && (hasAct || !L.gap)) || (gf === 'late' && gs !== 'late')) return;
     rows.push({ s: s, L: L, gs: gs });
   }); });
   var f = function (k, t, n) { return '<button data-filter="' + k + '" aria-pressed="' + (gf === k) + '">' + t + ' <span class="num">' + n + '</span></button>'; };
@@ -3171,7 +3171,7 @@ function vGap(I) {
     var sel = S.pl && S.pl.uid === r.s.uid && String(S.pl.lv) === String(L.level) ? ' sel' : '';
     var pickable = !rowEd || !gl.length; // in edit mode a level with no sub-plan has nothing to edit inline: open the drawer as the row says
     var head = '<tr class="' + (pickable ? 'link ' : '') + 'pl-row gp-lv' + sel + '"' + (pickable ? ' data-pick="' + esc(r.s.uid) + '|' + L.level + '"' : '') + '><td class="pl-name gp-name"><span class="code">' + esc(r.s.label) + '</span><span><b>ระดับ ' + L.level + '</b>' +
-        ((L.action || '').trim() ? '<small class="act-text">' + esc(L.action.replace(/\s+/g, ' ').slice(0, 120)) + '</small>' : ' <span class="small warn">ยังไม่ระบุแนวทาง</span>') +
+        ((L.action || '').trim() ? '<small class="act-text">' + esc(L.action.replace(/\s+/g, ' ').slice(0, 120)) + '</small>' : (L.gap ? ' <span class="small warn">ยังไม่ระบุแนวทาง</span>' : '')) +
         (L.gap ? '<small class="gp-gap" title="' + esc(L.gap) + '">GAP: ' + esc(L.gap.replace(/\s+/g, ' ').slice(0, 110)) + '</small>' : '') + '</span></td>' +
       '<td colspan="' + C.length + '" class="gp-sum small muted">' + (gl.length ? gl.length + ' ขั้นตอน' + (pc != null ? ' · ความก้าวหน้า <b class="num">' + pc + '%</b>' : '') : 'ยังไม่มีแผนย่อย · กดแถวเพื่อวางแผน') + '</td>' +
       '<td></td><td>' + (r.gs ? chip(STATUS[r.gs]) : '<span class="chip mute">' + ico('clock') + 'ยังไม่มีแผน</span>') + '</td></tr>';
@@ -3183,7 +3183,7 @@ function vGap(I) {
     }).join('');
   }).join('');
   return '<div class="kpis bento-kpis">' + kpi('ระดับที่มี GAP จากปีก่อน', 'alert', cnt.gap, 'ระดับ', 'จากผลประเมินของ สคร.') +
-      kpi('มีแนวทางปรับปรุงแล้ว', 'check', cnt.act, '/ ' + cnt.all, 'ยังไม่ระบุ ' + cnt.noact + ' ระดับ', cnt.all ? cnt.act / cnt.all : 0, 'ok') +
+      kpi('มีแนวทางปรับปรุงแล้ว', 'check', cnt.act, '/ ' + cnt.all, 'มี GAP แต่ยังไม่ระบุ ' + cnt.noact + ' ระดับ', cnt.all ? cnt.act / cnt.all : 0, 'ok') +
       kpi('มีแผนย่อยแล้ว', 'calendar', cnt.plan, '/ ' + cnt.all, 'กดแถวในตารางด้านล่างเพื่อวางแผน', cnt.all ? cnt.plan / cnt.all : 0) +
       kpi('ล่าช้ากว่าแผน', 'clock', cnt.late, 'ระดับ', 'ผลสะสมต่ำกว่าแผนสะสม ณ ' + asOf()) + '</div>' +
     '<div class="panel glass"><div class="panel-head" style="flex-wrap:wrap"><div><h2>' + ico('trend', 18) + ' แผน/ผลการปรับปรุงตาม GAP ปีบัญชี ' + FY + '</h2><p class="sub">แนวทางปรับปรุง แผนย่อยรายขั้นตอน และผลที่ลงไว้ · ข้อมูล ณ ' + asOf() + ' · กดแถวระดับเพื่อดูหรือแก้ไขแผน</p></div>' +
@@ -3191,7 +3191,7 @@ function vGap(I) {
     '<div class="lg" style="margin:4px 0 12px"><span><i class="sw pl-sw-p"></i>มีแผน</span><span><i class="sw pl-sw-r"></i>ลงผลแล้ว (ตัวเลข = ผล)</span><span><i class="sw pl-sw-miss"></i>ถึงกำหนดแต่ยังไม่มีผล</span><span><i class="sw pl-sw-cur"></i>' + (gran() === 'q' ? 'ไตรมาส' : 'เดือน') + 'ที่ติดตาม</span></div>' +
     '<div class="scroll-x pl-wrap"><table class="pl' + (gran() === 'q' ? ' plq' : '') + '"><thead><tr><th class="pl-name">ประเด็น · ระดับ · แผนย่อยปรับปรุง</th>' + C.map(function (c) { return colHead(c, 'pl-m'); }).join('') + '<th>ผล/เป้า</th><th>สถานะ</th></tr></thead><tbody>' +
       (body || '<tr><td colspan="' + (C.length + 3) + '"><div class="empty">' + ico('check') + 'ไม่มีรายการตามตัวกรองนี้</div></td></tr>') + '</tbody></table></div>' +
-    (other ? '<p class="small muted" style="margin:12px 0 0">' + ico('info', 13) + ' อีก ' + other + ' ระดับไม่มี GAP และยังไม่มีแนวทางหรือแผนปรับปรุง จึงไม่แสดงในตาราง</p>' : '') + '</div>';
+    '</div>';
 }
 
 /* ================= action plan: every planned activity of the indicator on a 12-month timeline ================= */
