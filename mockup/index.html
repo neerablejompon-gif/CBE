@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-11-30.2">
+<meta name="cbe-build" content="2026-12-01.1">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -1294,6 +1294,7 @@ td, th, .trow, .pl td, .doc, .lib-head { border-color: var(--hair-in) !important
   button, a, input, select, textarea, label, tr.link, .doc-main, .mb-it { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   /* skip layout/paint of panels that are off screen */
   #view .panel { content-visibility: auto; contain-intrinsic-size: auto 420px; }
+  #view .panel:has(.pl-wrap), #view .panel:has(.scroll-x) { content-visibility: visible; } /* rebuilt on every edit: a placeholder height would make the page jump */
 }
 /* target score: entered in the plan drawer, read-only elsewhere */
 .tg-box { display: grid; grid-template-columns: minmax(0, 1fr) 130px; gap: 12px; align-items: center; padding: 12px 14px; margin-bottom: 14px; border-radius: var(--r-md); border: 1.5px solid color-mix(in srgb, var(--primary) 40%, transparent); background: var(--primary-soft); }
@@ -2081,6 +2082,8 @@ function lineAct(act) {
 function closeUmenu() { var m = document.querySelector('.umenu.open'); if (m) { m.classList.remove('open'); m.querySelector('.ubtn').setAttribute('aria-expanded', 'false'); } }
 function render() {
   var dwb = document.querySelector('.drawer .pe-panel'), dwTop = dwb ? dwb.scrollTop : 0;
+  // Inner scroll boxes (plan/GAP tables, wide tables) keep their position while the same page re-renders
+  var pageKey = [S.view, S.ind, S.tab, FY].join('|'), boxPos = pageKey === RENDER_KEY ? [].map.call(document.querySelectorAll(KEEP_SCROLL), function (e) { return [e.scrollTop, e.scrollLeft]; }) : []; var winY = pageKey === RENDER_KEY ? window.scrollY : null;
   CACHE = {}; FCACHE = {};
   var dark = applyTheme();
   if (API && API.login) { $('#root').innerHTML = vLogin(); return; }
@@ -2119,8 +2122,12 @@ function render() {
   S.mbPrev = null;
   animateDv();
   var dwn = document.querySelector('.drawer .pe-panel'); if (dwn && !S.plEnter) dwn.scrollTop = dwTop;
-  S.plEnter = false; S.evEnter = false;
+  if (boxPos.length) { var nb = document.querySelectorAll(KEEP_SCROLL); if (nb.length === boxPos.length) [].forEach.call(nb, function (e, i) { e.scrollTop = boxPos[i][0]; e.scrollLeft = boxPos[i][1]; }); }
+  // phones skip off-screen panels (content-visibility), so the page can be short for a frame: retry once laid out
+  if (winY != null && Math.abs(window.scrollY - winY) > 1) { window.scrollTo(0, winY); requestAnimationFrame(function () { if (Math.abs(window.scrollY - winY) > 1) window.scrollTo(0, winY); }); }
+  RENDER_KEY = pageKey; S.plEnter = false; S.evEnter = false;
 }
+var RENDER_KEY = '', KEEP_SCROLL = '#view .pl-wrap, #view .scroll-x';
 function v403() { return '<section class="view"><div class="panel glass empty">' + ico('lock') + '<h2>ไม่มีสิทธิ์เข้าถึงตัวชี้วัดนี้</h2><p>บัญชีของคุณเห็นได้เฉพาะตัวชี้วัดที่รับผิดชอบ</p></div></section>'; }
 
 /* ================= login ================= */
