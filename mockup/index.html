@@ -3149,9 +3149,10 @@ function refreshSteps() {
 // Plan cell input shared by the report page, the plan page and the GAP page
 function planIn(attrs, v, label) { return '<input type="number" min="0" step="any" inputmode="decimal" ' + attrs + ' value="' + (v || '') + '" aria-label="' + label + '">'; }
 function vGap(I) {
-  var m = S.month, gf = ['gap', 'noact', 'late'].indexOf(S.filter) > -1 ? S.filter : 'all', rows = [], cnt = { all: 0, gap: 0, noact: 0, late: 0, plan: 0, act: 0 }, C = cols();
+  var m = S.month, gf = ['gap', 'noact', 'late'].indexOf(S.filter) > -1 ? S.filter : 'all', part = partSel(I), rows = [], cnt = { all: 0, gap: 0, noact: 0, late: 0, plan: 0, act: 0 }, C = cols();
   I.subs.forEach(function (s) { s.levels.forEach(function (L) {
     var gl = L.gsteps || [];
+    if (part !== 'all' && s.part !== part) return;
     if (lvOff(L)) return;
     // every level can take an improvement plan, like the action-plan page; the มี GAP filter narrows to those with สคร. findings
     var gs = gapStat(L, m), hasAct = !!(L.action || '').trim();
@@ -3187,7 +3188,7 @@ function vGap(I) {
       kpi('มีแผนย่อยแล้ว', 'calendar', cnt.plan, '/ ' + cnt.all, 'กดแถวในตารางด้านล่างเพื่อวางแผน', cnt.all ? cnt.plan / cnt.all : 0) +
       kpi('ล่าช้ากว่าแผน', 'clock', cnt.late, 'ระดับ', 'ผลสะสมต่ำกว่าแผนสะสม ณ ' + asOf()) + '</div>' +
     '<div class="panel glass"><div class="panel-head" style="flex-wrap:wrap"><div><h2>' + ico('trend', 18) + ' แผน/ผลการปรับปรุงตาม GAP ปีบัญชี ' + FY + '</h2><p class="sub">แนวทางปรับปรุง แผนย่อยรายขั้นตอน และผลที่ลงไว้ · ข้อมูล ณ ' + asOf() + ' · กดแถวระดับเพื่อดูหรือแก้ไขแผน</p></div>' +
-      '<div class="toolbar">' + (canG ? '<button class="btn ' + (ge ? 'primary' : '') + ' sm" data-act="gedit">' + ico(ge ? 'check' : 'edit', 15) + (ge ? 'เสร็จสิ้นการแก้ไขแผน' : 'แก้ไขแผน') + '</button>' : '') + lvSeg() + '<div class="seg" role="group" aria-label="กรอง">' + f('all', 'ทั้งหมด', cnt.all) + f('gap', 'มี GAP', cnt.gap) + f('noact', 'ยังไม่มีแนวทาง', cnt.noact) + f('late', 'ล่าช้า', cnt.late) + '</div></div></div>' + winBar('gap') + '' +
+      '<div class="toolbar">' + (canG ? '<button class="btn ' + (ge ? 'primary' : '') + ' sm" data-act="gedit">' + ico(ge ? 'check' : 'edit', 15) + (ge ? 'เสร็จสิ้นการแก้ไขแผน' : 'แก้ไขแผน') + '</button>' : '') + partSeg(I, part) + lvSeg() + '<div class="seg" role="group" aria-label="กรอง">' + f('all', 'ทั้งหมด', cnt.all) + f('gap', 'มี GAP', cnt.gap) + f('noact', 'ยังไม่มีแนวทาง', cnt.noact) + f('late', 'ล่าช้า', cnt.late) + '</div></div></div>' + winBar('gap') + '' +
     '<div class="lg" style="margin:4px 0 12px"><span><i class="sw pl-sw-p"></i>มีแผน</span><span><i class="sw pl-sw-r"></i>ลงผลแล้ว (ตัวเลข = ผล)</span><span><i class="sw pl-sw-miss"></i>ถึงกำหนดแต่ยังไม่มีผล</span><span><i class="sw pl-sw-cur"></i>' + (gran() === 'q' ? 'ไตรมาส' : 'เดือน') + 'ที่ติดตาม</span></div>' +
     '<div class="scroll-x pl-wrap"><table class="pl' + (gran() === 'q' ? ' plq' : '') + '"><thead><tr><th class="pl-name">ประเด็น · ระดับ · แผนย่อยปรับปรุง</th>' + C.map(function (c) { return colHead(c, 'pl-m'); }).join('') + '<th>ผล/เป้า</th><th>สถานะ</th></tr></thead><tbody>' +
       (body || '<tr><td colspan="' + (C.length + 3) + '"><div class="empty">' + ico('check') + 'ไม่มีรายการตามตัวกรองนี้</div></td></tr>') + '</tbody></table></div>' +
@@ -3199,9 +3200,12 @@ function vGap(I) {
 // A level the form sheet has no criteria text for (e.g. CG 1.1 ระดับ 1/4) still shows, with a note instead of a blank
 function critText(L) { return (L.criteria || '').trim() || 'ยังไม่มีข้อความค่าเกณฑ์ในแบบฟอร์ม (แจ้ง กปม. 343)'; }
 function lvOff(L) { return S.plv && S.plv !== 'all' && String(L.level) !== S.plv; }
+// Part filter shared by the action-plan and GAP pages (SCM: SM/CM, KMIM: KM/IM); a part reporter starts on their own part
+function partSel(I) { return I.parts.length > 1 ? (S.ppart && (S.ppart === 'all' || I.parts.some(function (p) { return p.key === S.ppart; })) ? S.ppart : U && U.part && I.parts.some(function (p) { return p.key === U.part; }) ? U.part : 'all') : 'all'; }
+function partSeg(I, part) { return I.parts.length > 1 ? '<div class="seg" role="group" aria-label="แบบฟอร์ม">' + [{ key: 'all' }].concat(I.parts).map(function (p) { return '<button data-ppart="' + p.key + '" aria-pressed="' + (part === p.key) + '">' + (p.key === 'all' ? 'ทุกส่วน' : p.key) + '</button>'; }).join('') + '</div>' : ''; }
 function lvSeg() { return '<div class="seg" role="group" aria-label="กรองระดับค่าเกณฑ์">' + ['all', '1', '2', '3', '4', '5'].map(function (k) { return '<button data-plv="' + k + '" aria-pressed="' + ((S.plv || 'all') === k) + '">' + (k === 'all' ? 'ทุกระดับ' : 'ระดับ ' + k) + '</button>'; }).join('') + '</div>'; }
 function vPlan(I) {
-  var m = S.month, pf = S.pfilter || 'all', part = I.parts.length > 1 ? (S.ppart || (U.part && I.parts.some(function (p) { return p.key === U.part; }) ? U.part : 'all')) : 'all';
+  var m = S.month, pf = S.pfilter || 'all', part = partSel(I);
   var rows = [], noPlan = 0, cnt = { all: 0, now: 0, late: 0, done: 0 };
   I.topics.forEach(function (t) { t.subs.forEach(function (s) { s.levels.forEach(function (L) {
     if (part !== 'all' && s.part !== part) return;
@@ -3216,7 +3220,7 @@ function vPlan(I) {
     });
   }); }); });
   var f = function (key, txt, n) { return '<button data-pfilter="' + key + '" aria-pressed="' + (pf === key) + '">' + txt + ' <span class="num">' + n + '</span></button>'; };
-  var parts = I.parts.length > 1 ? '<div class="seg" role="group" aria-label="แบบฟอร์ม">' + [{ key: 'all' }].concat(I.parts).map(function (p) { return '<button data-ppart="' + p.key + '" aria-pressed="' + (part === p.key) + '">' + (p.key === 'all' ? 'ทุกส่วน' : p.key) + '</button>'; }).join('') + '</div>' : '';
+  var parts = partSeg(I, part);
   var canP = winOpen('plan') && gran() === 'm' && I.subs.some(function (s) { return canEdit(I, s); }), pe = canP && S.pedit, C = cols();
   var nowList = rows.filter(function (r) { return r.st && (r.st.plan[m] || 0) > 0; });
   var lastTopic = null, lastSub = null;
