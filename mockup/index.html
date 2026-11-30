@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-11-17.1">
+<meta name="cbe-build" content="2026-11-30.1">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -1351,6 +1351,10 @@ td, th, .trow, .pl td, .doc, .lib-head { border-color: var(--hair-in) !important
 .pwdlg .lg-msg { margin: 0; color: var(--bad); font-size: 13px; } .pwdlg .lg-msg:empty { display: none; }
 .pwr-card .pwr-row { max-width: 560px; }
 .pwr-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; } .pwr-row label { flex: 1; min-width: 160px; display: flex; flex-direction: column; gap: 4px; }
+.dv-part { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: var(--r-lg); }
+.dv-part > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .dv-part b { font-size: 15px; }
+.dv-part .seg button .num { opacity: .7; font-size: 12px; margin-left: 2px; }
+.ih-facts .fact.part b small { font-size: 13px; color: var(--ink-3); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -2222,7 +2226,7 @@ function vOrg() {
   var list = rows.map(function (r) {
     var f = Math.min(1, r.c.score / 5), t = r.I.target != null ? r.I.target / 5 : null, ok = r.I.target != null && r.c.score >= r.I.target;
     return '<button class="irow" data-ind="' + r.I.code + '"><span class="ino">' + r.I.no + '</span><span style="min-width:0"><b>' + esc(r.I.name) + '</b><span class="small muted">' + esc(r.I.label) + ' · ' + esc(r.I.owner) + '</span>' +
-      (r.c.parts.length > 1 ? '<span class="part-split">' + r.c.parts.map(function (p) { return '<span>' + p.p.key + ' ' + fmt(p.score) + '</span>'; }).join('') + '</span>' : '') + '</span>' +
+      (r.c.parts.length > 1 ? '<span class="part-split">' + r.c.parts.map(function (p) { return '<span>' + p.p.key + ' ' + fmt(p.score) + (isSplit(r.I) && p.p.target != null ? ' · เป้า ' + fmt(p.p.target) : '') + '</span>'; }).join('') + '</span>' : '') + '</span>' +
       '<span class="bullet-wrap"><span class="bullet" role="img" aria-label="คะแนน ' + fmt(r.c.score) + ' เป้าหมาย ' + fmt(r.I.target) + '"><span class="' + (ok ? 'ok' : '') + '" style="width:' + f * 100 + '%"></span>' + (t != null ? '<i style="left:calc(' + t * 100 + '% - 1px)"></i>' : '') + '</span><span class="small muted">คาดการณ์สิ้นปี <b class="num" style="color:var(--ink)">' + fmt(forecast(r.I, m).likely) + '</b>' + (forecast(r.I, m).status ? ' · <span class="' + FSTAT[forecast(r.I, m).status].c + '">' + FSTAT[forecast(r.I, m).status].t + '</span>' : '') + ' · หลักฐาน ' + pct(r.c.evid) + '</span></span>' +
       '<span class="score num">' + fmt(r.c.score) + '<small>เป้า ' + fmt(r.I.target) + '</small></span><span class="st">' + chip(r.wf) + '</span></button>';
   }).join('');
@@ -2394,7 +2398,8 @@ function vInd(I) {
   var head = '<div class="ihead glass"' + (rep ? ' style="padding-bottom:20px"' : '') + '><div class="ihead-top"><div style="min-width:0"><h1>' + esc(I.name) + '</h1>' +
     '<div class="meta-line"><span>ตัวชี้วัด <b>' + I.no + ' · ' + esc(I.label) + '</b></span><span>ผู้รับผิดชอบ <b>' + esc(I.owner) + '</b></span>' + chip(WF[w]) +
       '<span>ครบกำหนด <b>' + thDate(deadline()) + '</b>' + (od > 0 && ['draft', 'returned'].indexOf(w) > -1 ? ' <span class="chip bad">เลย ' + od + ' วัน</span>' : '') + '</span></div></div>' +
-    '<div class="ctrls" style="border:0;padding:0"><div class="ih-facts"><div class="fact"><span>คะแนนเป้าหมาย ณ สิ้นปี</span><b class="num">' + fmt(c.score) + '</b></div>' + (I.target != null ? '<div class="fact"><span>เป้าหมายตัวชี้วัด</span><b class="num ' + (c.score >= I.target ? 'ok' : 'warn') + '">' + fmt(I.target) + '</b></div>' : '') + '</div><div class="acts">' + (S.tab === ov || S.tab === 'history' ? '<div class="seg ov-seg" role="group" aria-label="มุมมองภาพรวมตัวชี้วัด"><button data-tab="' + ov + '" aria-pressed="' + (S.tab === ov) + '">' + ico('target', 15) + 'ปีปัจจุบัน</button><button data-tab="history" aria-pressed="' + (S.tab === 'history') + '">' + ico('history', 15) + 'ผลการดำเนินงานที่ผ่านมา</button></div>' : '') + (acts || '') + '</div></div></div>' +
+    '<div class="ctrls" style="border:0;padding:0"><div class="ih-facts"><div class="fact"><span>คะแนนเป้าหมาย ณ สิ้นปี' + (isSplit(I) ? ' (รวม)' : '') + '</span><b class="num">' + fmt(c.score) + '</b></div>' + (I.target != null ? '<div class="fact"><span>เป้าหมายตัวชี้วัด' + (isSplit(I) ? ' (รวม)' : '') + '</span><b class="num ' + (c.score >= I.target ? 'ok' : 'warn') + '">' + fmt(I.target) + '</b></div>' : '') +
+      (isSplit(I) ? c.parts.map(function (p) { var tg = p.p.target; return '<div class="fact part"><span>' + p.p.key + ' · คะแนน / เป้าหมาย</span><b class="num' + (tg != null ? (p.score >= tg ? ' ok' : ' warn') : '') + '">' + fmt(p.score) + '<small> / ' + (tg != null ? fmt(tg) : '–') + '</small></b></div>'; }).join('') : '') + '</div><div class="acts">' + (S.tab === ov || S.tab === 'history' ? '<div class="seg ov-seg" role="group" aria-label="มุมมองภาพรวมตัวชี้วัด"><button data-tab="' + ov + '" aria-pressed="' + (S.tab === ov) + '">' + ico('target', 15) + 'ปีปัจจุบัน</button><button data-tab="history" aria-pressed="' + (S.tab === 'history') + '">' + ico('history', 15) + 'ผลการดำเนินงานที่ผ่านมา</button></div>' : '') + (acts || '') + '</div></div></div>' +
     (S.returning ? '<div class="return-box"><label class="label" for="retReason" style="margin:0">เหตุผลการส่งกลับ (ผู้รายงานจะเห็นข้อความนี้)</label><textarea id="retReason" rows="2" placeholder="เช่น ระดับ 3 ของ 2.1 ยังไม่แนบรายงานการประชุมคณะกรรมการ"></textarea><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn sm" data-act="cancel-return">ยกเลิก</button><button class="btn sm primary" data-act="confirm-return">ยืนยันส่งกลับ</button></div></div>' : '') +
     returned + (rep ? '' : '<div class="tabs" role="tablist">' + tabs.map(function (t) { return '<button class="tab" role="tab" data-tab="' + t[0] + '" aria-selected="' + (S.tab === t[0] || (t[0] === 'dash' && S.tab === 'history')) + '">' + ico(t[2], 16) + t[1] + '</button>'; }).join('') + '</div>') + '</div>';
   return '<section class="view">' + head + { dash: vDash, score: vDash, plan: vPlan, report: vReport, gap: vGap, evidence: vEvidence, history: vHistory }[S.tab](I, c) + '</section>';
@@ -2545,7 +2550,31 @@ var HM_LEGEND = {
   narr: function () { return '<span class="ok">' + ico('check', 14) + '<span style="color:var(--ink-2)">เขียนแล้ว</span></span><span class="bad">' + ico('alert', 14) + '<span style="color:var(--ink-2)">อ้างคะแนนแต่ยังไม่เขียน</span></span><span class="mute">' + ico('clock', 14) + '<span style="color:var(--ink-2)">ยังไม่อ้างคะแนน</span></span>'; },
   gap: function () { return HM_LEGEND.prog() + '<span class="warn">' + ico('clock', 14) + '<span style="color:var(--ink-2)">มี GAP แต่ไม่มีแผน</span></span><span class="small muted">ช่องว่าง = ระดับนั้นไม่มี GAP</span>'; }
 };
+/* SCM: the dashboard and the targets are shown per form (SM | CM | รวม). The official SCM score stays SM×50% + CM×50% */
+var SPLIT_DASH = { SCM: 1 };
+function isSplit(I) { return I.parts.length > 1 && !!SPLIT_DASH[I.code]; }
+// The indicator as seen through one form: its own topics, sub-issues, score and target
+function partView(I, k) {
+  var p = I.parts.filter(function (x) { return x.key === k; })[0];
+  return Object.assign({}, I, { code: I.code + '-' + k, label: k, name: p.name && p.name !== k ? p.name : I.name, target: p.target, targetNote: null, share: null, parts: [p], assumed: !!p.assumedWeights,
+    subs: I.subs.filter(function (s) { return s.part === k; }), topics: I.topics.filter(function (t) { return t.part === k; }) });
+}
+function dashPart(I) {
+  var v = (S.dparts || {})[I.code];
+  if (v && (v === 'all' || I.parts.some(function (p) { return p.key === v; }))) return v;
+  return U && U.role === 'reporter' && U.part && I.parts.some(function (p) { return p.key === U.part; }) ? U.part : 'all';
+}
 function vDash(I, c) {
+  if (!isSplit(I)) return vDashBody(I, c);
+  var k = dashPart(I), m = S.month, Iv = k === 'all' ? I : partView(I, k), cv = k === 'all' ? c : indCalc(Iv, m);
+  var seg = '<div class="dv-part glass"><div><b>' + (k === 'all' ? 'ภาพรวม ' + esc(I.label) + ' (รวม ' + I.parts.map(function (p) { return p.key; }).join(' + ') + ')' : 'แบบฟอร์ม ' + k + ' · ' + esc(Iv.name)) + '</b><span class="small muted">' +
+      (k === 'all' ? 'คะแนนตัวชี้วัด = ' + I.parts.map(function (p) { return p.key + ' × ' + Math.round(I.share[p.key] * 100) + '%'; }).join(' + ') : 'คะแนน เป้าหมาย และกราฟทุกส่วนด้านล่างคิดเฉพาะแบบฟอร์ม ' + k) + '</span></div>' +
+    '<div class="seg" role="group" aria-label="เลือกแบบฟอร์ม">' + I.parts.map(function (p) { return { key: p.key, t: p.key }; }).concat([{ key: 'all', t: 'รวม ' + I.label }]).map(function (o) {
+      var cp = o.key === 'all' ? c : indCalc(partView(I, o.key), m);
+      return '<button data-dpart="' + o.key + '" aria-pressed="' + (k === o.key) + '">' + esc(o.t) + ' <span class="num">' + fmt(cp.score) + '</span></button>'; }).join('') + '</div></div>';
+  return vDashBody(Iv, cv).replace('<div class="dv">', '<div class="dv">' + seg);
+}
+function vDashBody(I, c) {
   var m = S.month, t = I.target, multi = I.parts.length > 1;
   var tops = c.topics.map(function (x) { return { x: x, sys: x.w ? sum(x.t.subs.map(function (s) { return s.weight * subSys(s, m); })) / x.w : 0 }; }).sort(function (a, b) { return b.x.w - a.x.w; });
   var lg = '<div class="lg" style="margin-bottom:6px"><span><i class="sw"></i>เป้าหมายสิ้นปี</span><span><i class="sw ghost"></i>หลักฐานรองรับ</span>' + (t != null ? '<span><i class="sw tg"></i>เป้าหมาย ' + fmt(t) + '</span>' : '') + '</div>';
@@ -3399,6 +3428,7 @@ document.addEventListener('click', function (e) {
   if (d.pfilter) { S.pfilter = d.pfilter; return render(); }
   if (d.ppart) { S.ppart = d.ppart; return render(); }
   if (d.plv) { S.plv = d.plv; return render(); }
+  if (d.dpart) { S.dparts = S.dparts || {}; S.dparts[S.ind] = d.dpart; return render(); }
   if ((d.act === 'unlock-lv' || d.act === 'relock-lv') && isAudit() && FY === CUR_FY) {
     var cu2 = curLv(), key2 = lvKey(cu2.s, cu2.L), on2 = d.act === 'unlock-lv';
     if (on2) UNLOCK[key2] = 1; else delete UNLOCK[key2];
