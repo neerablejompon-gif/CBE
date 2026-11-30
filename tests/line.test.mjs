@@ -181,15 +181,17 @@ await ok('target score per sub-issue goes to column D of the summary sheet (on s
   const sum = books.formRM['1.สรุปรายงานผู้บริหาร']; assert.equal(sum[12][3], 3.25); assert.equal(sum[13][3], 2, 'untouched row keeps its value');
   sum[12][3] = 9; await call('/api/export?part=RM', { headers: { cookie: rep } }); assert.equal(sum[12][3], 3.25, 'export rewrites it');
 });
-await ok('export adds tab 3.ขั้นตอนรายระดับ: every step with plan and result rows, rebuilt each time', async () => {
+await ok('export adds tab 3.รายงานผลรวมขั้นตอน: SE-AM layout, every step as plan/result rows under its level', async () => {
   const cs = [{ n: 'ประชุมคณะทำงาน', u: 'ครั้ง', mo: 'count', t: 4, p: [1, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0], r: [] }], gs = [{ n: 'ปรับปรุงคู่มือ', mo: 'pct', p: [0, 0, 50, 100], r: [] }];
-  assert.equal((await post('/api/save', rep, { fy: 2570, ops: [{ s: 'patch', k: 'RM|RM|1.1|2', v: { cs, gs } }], log: [] })).status, 200);
+  assert.equal((await post('/api/save', rep, { fy: 2570, ops: [{ s: 'patch', k: 'RM|RM|1.1|2', v: { cs, gs, narrative: 'ผลระดับ 2' } }], log: [] })).status, 200);
   await call('/api/export?part=RM', { headers: { cookie: rep } }); await call('/api/export?part=RM', { headers: { cookie: rep } });
-  const t = books.formRM['3.ขั้นตอนรายระดับ'], flat = t.map(r => r.join('|')); assert.ok(t, 'tab created');
-  assert.equal(t[3][4], 'ขั้นตอน / กิจกรรม'); assert.equal(t[3][10], 'ต.ค.');
-  const i = flat.findIndex(r => r.includes('ประชุมคณะทำงาน')); assert.ok(i > 3); assert.equal(t[i][5], 'ส่วนงานเพิ่ม'); assert.equal(t[i][8], 4); assert.equal(t[i + 1][9], 'ผล'); assert.equal(t[i][22], 4, 'plan total'); assert.equal(t[i + 1][23], 0);
-  const j = flat.findIndex(r => r.includes('ปรับปรุงคู่มือ')); assert.equal(t[j][5], 'แผนปรับปรุง GAP'); assert.equal(t[j][6], 'ร้อยละความสำเร็จ'); assert.equal(t[j][8], 100);
-  assert.equal(flat.filter(r => r.includes('ประชุมคณะทำงาน')).length, 1, 'not duplicated by a second export');
+  const t = books.formRM['3.รายงานผลรวมขั้นตอน'], flat = t.map(r => (r || []).join('|')); assert.ok(t, 'tab created');
+  assert.equal(t[6][8], 'ขั้นตอนการดำเนินงาน'); assert.equal(t[7][14], 'ต.ค.'); assert.equal(t[6][32], 'รายละเอียดผลการดำเนินงานตามแผนการดำเนินงาน');
+  const s1 = flat.findIndex(r => r.startsWith('1.1|การกำหนดนโยบาย')); assert.ok(s1 > 7); assert.equal(t[s1][10], 3.25, 'target score of 1.1'); assert.match(String(t[s1][30]), /^='2\.ผลตามเกณฑ์และ GAP'!V\d+$/);
+  const i = flat.findIndex(r => r.includes('ประชุมคณะทำงาน')); assert.equal(t[i][13], 'แผน'); assert.equal(t[i + 1][13], 'ผล'); assert.equal(t[i][10], 4); assert.equal(t[i][28], 4);
+  const lv2 = flat.findIndex((r, k) => k > s1 && r.split('|')[1] === 'ระดับ 2'); assert.ok(lv2 > 0 && lv2 <= i); assert.equal(t[lv2][32], 'ผลระดับ 2');
+  const j = flat.findIndex(r => r.includes('[GAP] ปรับปรุงคู่มือ')); assert.ok(j > i); assert.equal(t[j][12], '%');
+  assert.equal(flat.filter(r => r.includes('ประชุมคณะทำงาน')).length, 1, 'rebuilt, not duplicated');
 });
 await ok('excel export: the form sheet itself, after writing saved levels back; own indicator only', async () => {
   const r = await call('/api/export?part=RM', { headers: { cookie: rep } }); assert.equal(r.status, 200);

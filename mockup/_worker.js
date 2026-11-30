@@ -360,7 +360,7 @@ function parseForm(sum, rows) {
   for (let i = 6; i <= rows.length; i++) {
     const r = rows[i - 1], B = cell(r, 'B');
     if ((m = /^(.*?)\s*\(น้ำหนัก ([\d.]+)\)/.exec(B))) {
-      sub = { code: cell(r, 'A'), name: m[1].trim(), weight: +m[2], target: targets[cell(r, 'A')] ?? null, sumRow: sumRows[cell(r, 'A')] || null, score: null, levels: [] };
+      sub = { code: cell(r, 'A'), name: m[1].trim(), weight: +m[2], target: targets[cell(r, 'A')] ?? null, sumRow: sumRows[cell(r, 'A')] || null, hRow: i, score: null, levels: [] };
       subs.push(sub); lv = null; continue;
     }
     if (!sub) continue;
@@ -384,7 +384,7 @@ async function form(env, fy, code) {
   if (!f) return null;
   return cached('form:' + f.id, TTL, async () => ({ id: f.id, data: parseForm(...await getRanges(env, f.id, [SUM_TAB + '!A1:D400', FORM_TAB + '!A1:AA2000'])) }));
 }
-const hideRows = (k, v) => k === 'row' || k === 'mrRows' || k === 'sumRow' ? undefined : v;
+const hideRows = (k, v) => k === 'row' || k === 'mrRows' || k === 'sumRow' || k === 'hRow' ? undefined : v;
 async function findLevel(env, fy, lvKey) {
   const [, part, code, lv] = lvKey.split('|'), f = await form(env, fy, part), s = f && f.data.subs.find(x => x.code === code);
   return { f, s, L: s && s.levels.find(x => x.level === +lv) };
@@ -841,50 +841,100 @@ async function exportForm(req, env, fy) {
   const { st } = await loadState(env, fy), pre = ind + '|' + part + '|';
   const ops = Object.keys(st.patch).filter(k => k.startsWith(pre) && !k.endsWith('|self') && st.patch[k]).map(k => ({ s: 'patch', k, v: st.patch[k] }));
   try { await mirror(env, fy, ops); await writeSelf(env, fy, st.patch, ind, part); } catch (e) { console.error('export mirror', e.stack || e); } // still export what the sheet holds
-  try { await writeSteps(env, fy, st, ind, part, u); } catch (e) { console.error('export steps', e.stack || e); }
+  try { await writeReport(env, fy, st, ind, part, u); } catch (e) { console.error('export report tab', e.stack || e); }
   const r = await g(env, `${DRIVE}${encodeURIComponent(f.id)}/export?mimeType=${encodeURIComponent(XLSX_MIME)}`);
   const d = bkk(), name = `CBE ${fy} ${part} รายงานผล ${d.getUTCDate()} ${MONTHS[fyMonth(d)]} ${d.getUTCFullYear() + 543}.xlsx`;
   await appendRows(env, env.SYSTEM_SHEET_ID, 'log!A:D', [[stamp(), u.id, label(u), 'ส่งออก Excel ' + part]]);
   return new Response(r.body, { headers: { 'content-type': XLSX_MIME, 'content-disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(name), 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
 }
-// Tab '3.ขั้นตอนรายระดับ' (owned by the system, rebuilt on every export; parseForm never reads it):
-// every step of every level as the app shows it: form steps, steps the unit added, GAP steps; plan and result rows per step
-const STEP_TAB = '3.ขั้นตอนรายระดับ', STEP_HEAD = ['รหัสประเด็น', 'ประเด็นย่อย', 'ระดับ', 'ลำดับ', 'ขั้นตอน / กิจกรรม', 'ประเภท', 'ลักษณะงาน', 'หน่วย', 'เป้าหมายทั้งปี', 'แผน/ผล'].concat(MONTHS, ['รวม', '% ของเป้าหมาย']);
-function stepRows(fy, st, ind, part, subs) {
-  const rows = [], n12 = a => Array.from({ length: 12 }, (_, i) => +((a || [])[i]) || 0), tot = a => a.reduce((x, y) => x + y, 0), cell = v => v ? Math.round(v * 100) / 100 : '';
-  subs.forEach(s => s.levels.forEach(L => {
-    const p = st.patch[[ind, part, s.code, L.level].join('|')] || {}, steps = [];
-    L.steps.forEach((x, i) => steps.push({ n: (p.sn || [])[i] || x.name, kind: 'ตามแบบฟอร์ม', mo: '', u: x.unit, t: x.target, pl: (p.plan || [])[i] || x.plan, r: (p.res || [])[i] || x.result }));
-    (p.cs || []).forEach(c => steps.push({ n: c.n, kind: 'ส่วนงานเพิ่ม', mo: c.mo, u: c.u, t: c.t, pl: c.p, r: c.r }));
-    (p.gs || []).forEach(c => steps.push({ n: c.n, kind: 'แผนปรับปรุง GAP', mo: c.mo, u: c.u, t: c.t, pl: c.p, r: c.r }));
-    steps.forEach((x, i) => {
-      const pl = n12(x.pl), r = n12(x.r), pct = x.mo === 'pct', tg = pct ? 100 : (+x.t || tot(pl)), done = pct ? Math.max(...r) : tot(r);
-      const head = [s.code, s.name, L.level, i + 1, str(x.n) || '(ไม่ระบุชื่อ)', x.kind, pct ? 'ร้อยละความสำเร็จ' : 'นับจำนวน', pct ? '%' : str(x.u), tg || ''];
-      rows.push(head.concat(['แผน'], pl.map(cell), [cell(pct ? Math.max(...pl) : tot(pl)), '']));
-      rows.push(['', '', '', '', '', '', '', '', '', 'ผล'].concat(r.map(cell), [cell(done), tg ? Math.round(Math.min(1, done / tg) * 1000) / 10 : '']));
+// Tab '3.รายงานผลรวมขั้นตอน' (system-owned, rebuilt on every export; parseForm never reads it): the SE-AM report layout
+// (แบบฟอร์มรายงานผลการดำเนินงาน SEAM, columns A–AL) with every step of every level under its criteria: form steps, steps the
+// unit added and GAP steps, each as a plan row and a result row, next to the narrative, evidence and กปม. remarks.
+const REPORT_TAB = '3.รายงานผลรวมขั้นตอน', OLD_STEP_TAB = '3.ขั้นตอนรายระดับ', RCOLS = 38; // A..AL
+const colA1 = n => { let s = ''; for (n++; n; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
+function reportGrid(fy, st, ind, part, subs, m) {
+  const rows = [], merges = [], kinds = [], formulas = [], n12 = a => Array.from({ length: 12 }, (_, i) => +((a || [])[i]) || 0), tot = a => a.reduce((x, y) => x + y, 0);
+  const cell = v => v ? Math.round(v * 100) / 100 : '', pct = (a, b) => b ? Math.round(a / b * 10000) / 10000 : '', blank = () => Array(RCOLS).fill('');
+  const W = subs.reduce((a, s) => a + s.weight, 0) || 1;
+  const merge = (r1, r2, c1, c2) => { if (r2 > r1 || c2 > c1) merges.push([r1, r2 + 1, c1, c2 + 1]); };
+  subs.forEach(s => {
+    const self = selfOf(fy, st.patch, ind, part, s.code), h = blank();
+    h[0] = s.code; h[1] = s.name; h[9] = s.weight; h[10] = self != null ? self : ''; h[11] = self != null ? self * s.weight / W : ''; h[12] = 'คะแนน';
+    if (s.hRow) formulas.push([rows.length, 30, `='${FORM_TAB.slice(1, -1)}'!V${s.hRow}`], [rows.length, 31, `=AE${rows.length + 9}*J${rows.length + 9}/${W}`]);
+    rows.push(h); kinds.push('sub');
+    s.levels.forEach(L => {
+      const p = st.patch[[ind, part, s.code, L.level].join('|')] || {}, steps = [];
+      L.steps.forEach((x, i) => steps.push({ n: (p.sn || [])[i] || x.name, u: x.unit, t: x.target, pl: (p.plan || [])[i] || x.plan, r: (p.res || [])[i] || x.result }));
+      (p.cs || []).forEach(c => steps.push({ n: c.n, u: c.u, mo: c.mo, t: c.t, pl: c.p, r: c.r }));
+      (p.gs || []).forEach(c => steps.push({ n: '[GAP] ' + str(c.n), u: c.u, mo: c.mo, t: c.t, pl: c.p, r: c.r }));
+      const mr = (L.mr || []).map((x, i) => ({ req: x.req, has: (p.mr || [])[i] ? p.mr[i][0] : x.has, ev: (p.mr || [])[i] ? str(p.mr[i][1]) + ((p.mr[i][2] || []).length ? '\n' + p.mr[i][2].map(f => '- ' + f.name).join('\n') : '') : x.evidence }));
+      const n = Math.max(2, steps.length * 2, mr.length), r0 = rows.length;
+      for (let k = 0; k < n; k++) { rows.push(blank()); kinds.push(k % 2 ? 'res' : 'plan'); }
+      const R = k => rows[r0 + k];
+      R(0)[1] = 'ระดับ ' + L.level; R(0)[2] = L.criteria; R(0)[7] = typeof p.gapNote === 'string' && p.gapNote ? L.gap + '\n' + p.gapNote : L.gap;
+      R(0)[32] = typeof p.narrative === 'string' ? p.narrative : L.narrative; R(0)[36] = str(p.remark); R(0)[37] = str(p.note);
+      steps.forEach((x, i) => {
+        const pl = n12(x.pl), r = n12(x.r), isPct = x.mo === 'pct', tg = isPct ? 100 : (+x.t || tot(pl)), cp = isPct ? Math.max(0, ...pl.slice(0, m + 1)) : tot(pl.slice(0, m + 1)), cr = isPct ? Math.max(0, ...r.slice(0, m + 1)) : tot(r.slice(0, m + 1)), all = isPct ? Math.max(...r) : tot(r);
+        const a = R(2 * i), b = R(2 * i + 1);
+        a[8] = str(x.n) || '(ไม่ระบุชื่อ)'; a[10] = tg || ''; a[12] = isPct ? '%' : str(x.u); a[13] = 'แผน'; b[13] = 'ผล';
+        pl.forEach((v, j) => { a[14 + j] = cell(v); }); r.forEach((v, j) => { b[14 + j] = cell(v); });
+        a[26] = cell(cp); b[26] = cell(cr); a[27] = pct(cr, cp); a[28] = cell(tg); b[28] = cell(all); a[29] = pct(Math.min(all, tg), tg);
+        [8, 9, 10, 11, 12, 27, 29].forEach(c => merge(r0 + 2 * i, r0 + 2 * i + 1, c, c));
+      });
+      mr.forEach((x, i) => { R(i)[33] = x.req; R(i)[34] = x.has ? '✓' : ''; R(i)[35] = x.ev; });
+      merge(r0, r0 + n - 1, 1, 1); merge(r0, r0 + n - 1, 2, 6); merge(r0, r0 + n - 1, 7, 7); merge(r0, r0 + n - 1, 32, 32); merge(r0, r0 + n - 1, 36, 36); merge(r0, r0 + n - 1, 37, 37);
     });
-  }));
-  return rows;
+  });
+  return { rows, merges, kinds, formulas, W };
 }
-async function writeSteps(env, fy, st, ind, part, u) {
+async function writeReport(env, fy, st, ind, part, u) {
   const f = await form(env, fy, part); if (!f) return;
-  const q = `'${STEP_TAB}'`, meta = await (await g(env, `${SHEETS}${f.id}?fields=sheets.properties(sheetId,title)`)).json();
-  let sid = ((meta.sheets || []).find(x => x.properties.title === STEP_TAB) || { properties: {} }).properties.sheetId;
-  if (sid == null) sid = (await (await g(env, `${SHEETS}${f.id}:batchUpdate`, { method: 'POST', json: { requests: [{ addSheet: { properties: { title: STEP_TAB, gridProperties: { frozenRowCount: 4, frozenColumnCount: 5 } } } }] } })).json()).replies[0].addSheet.properties.sheetId;
-  await g(env, `${SHEETS}${f.id}/values/${encodeURIComponent(q + '!A1:Z6000')}:clear`, { method: 'POST', json: {} });
-  const rows = stepRows(fy, st, ind, part, f.data.subs);
-  await putRanges(env, f.id, [{ range: `${q}!A1:X${4 + rows.length}`, values: [[`ขั้นตอนรายระดับ : ${part} ปีบัญชี ${fy}`], [`ข้อมูล ณ ${stamp()} · ส่งออกโดย ${label(u)} · ขั้นตอนทั้งหมดที่บันทึกในระบบ (ตามแบบฟอร์ม / ส่วนงานเพิ่ม / แผนปรับปรุง GAP)`], [], STEP_HEAD].concat(rows.length ? rows : [['ยังไม่มีขั้นตอนที่บันทึกไว้']]) }]);
+  const meta = await (await g(env, `${SHEETS}${f.id}?fields=sheets.properties(sheetId,title)`)).json(), sheetOf = t => ((meta.sheets || []).find(x => x.properties.title === t) || { properties: {} }).properties.sheetId;
+  const m = fyMonth(bkk()), { rows, merges, kinds, formulas } = reportGrid(fy, st, ind, part, f.data.subs, m), N = 8 + rows.length;
+  const total = f.data.subs.reduce((a, s) => { const v = selfOf(fy, st.patch, ind, part, s.code); return a + (v != null ? v * s.weight : 0); }, 0) / (f.data.subs.reduce((a, s) => a + s.weight, 0) || 1);
+  // rebuilt from scratch: drop the old tab (and the earlier steps-only tab), then add a fresh one after the summary
+  const drop = [sheetOf(REPORT_TAB), sheetOf(OLD_STEP_TAB)].filter(x => x != null).map(sheetId => ({ deleteSheet: { sheetId } }));
+  const sid = (await (await g(env, `${SHEETS}${f.id}:batchUpdate`, { method: 'POST', json: { requests: drop.concat([{ addSheet: { properties: { title: REPORT_TAB, index: 1, gridProperties: { rowCount: N + 10, columnCount: RCOLS, frozenRowCount: 8, frozenColumnCount: 2, hideGridlines: true } } } }]) } })).json()).replies.slice(-1)[0].addSheet.properties.sheetId;
+  const q = `'${REPORT_TAB}'`, head = [
+    [`รายงานผลการดำเนินงานตามตัวชี้วัด ${part} ประจำปีบัญชี ${fy}`],
+    ['แบบฟอร์ม', '', part, '', '', '', '', '', '', 'คะแนนเป้าหมาย', '', '', total ? Math.round(total * 10000) / 10000 : ''],
+    ['ข้อมูล ณ', '', stamp() + ' · ส่งออกโดย ' + label(u)],
+    ['ติดตามถึงเดือน', '', MONTHS[m]],
+    ['หากมีข้อสงสัยให้ติดต่อ กองประเมินผล 343'], [],
+    ['ลำดับ', 'ระดับ', 'ค่าเกณฑ์วัด', '', '', '', '', 'วิเคราะห์ GAP', 'ขั้นตอนการดำเนินงาน', 'น้ำหนัก', 'เป้าหมาย', 'คะแนนถ่วง', 'หน่วยนับ', 'แผนผล', 'กำหนดระยะเวลาการดำเนินงานแต่ละขั้นตอน/กิจกรรม', '', '', '', '', '', '', '', '', '', '', '',
+      'ความก้าวหน้าเทียบ\nแผนสะสมถึง ' + MONTHS[m], '', 'ความก้าวหน้าเทียบ\nแผนทั้งปี', '', 'คะแนน\nปัจจุบัน', 'คะแนนถ่วงน้ำหนัก', 'รายละเอียดผลการดำเนินงานตามแผนการดำเนินงาน', 'Minimum Requirement ตามที่ สคร.', 'มีเอกสาร', 'ชื่อหลักฐานประกอบผลการดำเนินงาน', 'ข้อสังเกตของ กปม.', 'คำอธิบายเพิ่มเติม'],
+    Array(14).fill('').concat(MONTHS, ['สะสม', '%', 'ทั้งปี', '%'])];
+  await putRanges(env, f.id, [{ range: `${q}!A1:AL${N}`, values: head.concat(rows) }]);
+  if (formulas.length) await g(env, `${SHEETS}${f.id}/values:batchUpdate`, { method: 'POST', json: { valueInputOption: 'USER_ENTERED', data: formulas.map(([r, c, v]) => ({ range: `${q}!${colA1(c)}${r + 9}`, values: [[v]] })) } });
   const rng = (r1, r2, c1, c2) => ({ sheetId: sid, startRowIndex: r1, endRowIndex: r2, startColumnIndex: c1, endColumnIndex: c2 });
-  const width = (c1, c2, px) => ({ updateDimensionProperties: { range: { sheetId: sid, dimension: 'COLUMNS', startIndex: c1, endIndex: c2 }, properties: { pixelSize: px }, fields: 'pixelSize' } });
-  await g(env, `${SHEETS}${f.id}:batchUpdate`, { method: 'POST', json: { requests: [
-    { repeatCell: { range: rng(0, 1, 0, 24), cell: { userEnteredFormat: { textFormat: { bold: true, fontSize: 14, foregroundColor: { red: .04, green: .18, blue: .62 } } } }, fields: 'userEnteredFormat.textFormat' } },
-    { repeatCell: { range: rng(1, 2, 0, 24), cell: { userEnteredFormat: { textFormat: { italic: true, foregroundColor: { red: .37, green: .42, blue: .53 } } } }, fields: 'userEnteredFormat.textFormat' } },
-    { repeatCell: { range: rng(3, 4, 0, 24), cell: { userEnteredFormat: { backgroundColor: { red: .12, green: .36, blue: 1 }, horizontalAlignment: 'CENTER', verticalAlignment: 'MIDDLE', wrapStrategy: 'WRAP', textFormat: { bold: true, foregroundColor: { red: 1, green: 1, blue: 1 } } } }, fields: 'userEnteredFormat(backgroundColor,horizontalAlignment,verticalAlignment,wrapStrategy,textFormat)' } },
-    { repeatCell: { range: rng(4, 4 + rows.length, 0, 9), cell: { userEnteredFormat: { verticalAlignment: 'TOP', wrapStrategy: 'WRAP' } }, fields: 'userEnteredFormat(verticalAlignment,wrapStrategy)' } },
-    { repeatCell: { range: rng(4, 4 + rows.length, 8, 24), cell: { userEnteredFormat: { horizontalAlignment: 'CENTER' } }, fields: 'userEnteredFormat.horizontalAlignment' } },
-    { updateBorders: { range: rng(3, 4 + rows.length, 0, 24), top: { style: 'SOLID', color: { red: .8, green: .84, blue: .9 } }, bottom: { style: 'SOLID', color: { red: .8, green: .84, blue: .9 } }, left: { style: 'SOLID', color: { red: .8, green: .84, blue: .9 } }, right: { style: 'SOLID', color: { red: .8, green: .84, blue: .9 } }, innerHorizontal: { style: 'SOLID', color: { red: .9, green: .92, blue: .95 } }, innerVertical: { style: 'SOLID', color: { red: .9, green: .92, blue: .95 } } } },
-    width(0, 1, 80), width(1, 2, 220), width(2, 4, 50), width(4, 5, 300), width(5, 6, 120), width(6, 7, 110), width(7, 8, 70), width(8, 10, 80), width(10, 22, 52), width(22, 24, 80)
-  ] } });
+  const hex = h => ({ red: parseInt(h.slice(1, 3), 16) / 255, green: parseInt(h.slice(3, 5), 16) / 255, blue: parseInt(h.slice(5, 7), 16) / 255 });
+  const fmt = (r, f, fields) => ({ repeatCell: { range: r, cell: { userEnteredFormat: f }, fields: 'userEnteredFormat(' + fields + ')' } });
+  const widths = [57, 63, 90, 90, 90, 90, 90, 300, 300, 60, 70, 70, 70, 50].concat(Array(12).fill(58), [70, 66, 70, 66, 66, 80, 480, 300, 60, 300, 260, 160]);
+  const line = { style: 'SOLID', color: hex('#BFBFBF') }, reqs = [
+    fmt(rng(0, N, 0, RCOLS), { verticalAlignment: 'TOP', wrapStrategy: 'WRAP', textFormat: { fontSize: 10 } }, 'verticalAlignment,wrapStrategy,textFormat'),
+    fmt(rng(0, 5, 0, RCOLS), { wrapStrategy: 'OVERFLOW_CELL' }, 'wrapStrategy'), // no merge here: a merge may not cross the frozen columns
+    fmt(rng(0, 1, 0, RCOLS), { textFormat: { bold: true, fontSize: 14 } }, 'textFormat'),
+    fmt(rng(1, 5, 0, 2), { backgroundColor: hex('#F2F2F2'), textFormat: { bold: true } }, 'backgroundColor,textFormat'),
+    fmt(rng(1, 2, 9, 12), { backgroundColor: hex('#ECECEC'), textFormat: { bold: true }, horizontalAlignment: 'CENTER' }, 'backgroundColor,textFormat,horizontalAlignment'),
+    fmt(rng(1, 2, 12, 13), { textFormat: { bold: true }, horizontalAlignment: 'CENTER', numberFormat: { type: 'NUMBER', pattern: '0.0000' } }, 'textFormat,horizontalAlignment,numberFormat'),
+    fmt(rng(4, 5, 0, RCOLS), { textFormat: { foregroundColor: hex('#0070C0') } }, 'textFormat'),
+    fmt(rng(6, 8, 0, RCOLS), { backgroundColor: hex('#F2F2F2'), horizontalAlignment: 'CENTER', verticalAlignment: 'MIDDLE', textFormat: { bold: true } }, 'backgroundColor,horizontalAlignment,verticalAlignment,textFormat'),
+    fmt(rng(6, 8, 14, 26), { backgroundColor: hex('#FFFF66') }, 'backgroundColor'),
+    fmt(rng(8, N, 8, 32), { horizontalAlignment: 'CENTER' }, 'horizontalAlignment'), fmt(rng(8, N, 8, 9), { horizontalAlignment: 'LEFT' }, 'horizontalAlignment'),
+    fmt(rng(8, N, 27, 28), { numberFormat: { type: 'PERCENT', pattern: '0.00%' } }, 'numberFormat'), fmt(rng(8, N, 29, 30), { numberFormat: { type: 'PERCENT', pattern: '0.00%' } }, 'numberFormat'),
+    fmt(rng(8, N, 30, 32), { numberFormat: { type: 'NUMBER', pattern: '0.0000' } }, 'numberFormat'), fmt(rng(8, N, 34, 35), { horizontalAlignment: 'CENTER', textFormat: { bold: true, foregroundColor: hex('#0B8A60') } }, 'horizontalAlignment,textFormat'),
+    { updateBorders: { range: rng(6, N, 0, RCOLS), top: line, bottom: line, left: line, right: line, innerHorizontal: line, innerVertical: line } },
+{ mergeCells: { range: rng(6, 8, 2, 7), mergeType: 'MERGE_ALL' } }, { mergeCells: { range: rng(6, 7, 14, 26), mergeType: 'MERGE_ALL' } },
+    { mergeCells: { range: rng(6, 7, 26, 28), mergeType: 'MERGE_ALL' } }, { mergeCells: { range: rng(6, 7, 28, 30), mergeType: 'MERGE_ALL' } }
+  ].concat([0, 1, 7, 8, 9, 10, 11, 12, 13, 30, 31, 32, 33, 34, 35, 36, 37].map(c => ({ mergeCells: { range: rng(6, 8, c, c + 1), mergeType: 'MERGE_ALL' } })),
+    widths.map((px, c) => ({ updateDimensionProperties: { range: { sheetId: sid, dimension: 'COLUMNS', startIndex: c, endIndex: c + 1 }, properties: { pixelSize: px }, fields: 'pixelSize' } })));
+  kinds.forEach((k, i) => {
+    if (k === 'sub') reqs.push(fmt(rng(8 + i, 9 + i, 0, RCOLS), { backgroundColor: hex('#E2EFD9'), textFormat: { bold: true }, verticalAlignment: 'MIDDLE' }, 'backgroundColor,textFormat,verticalAlignment'),
+      fmt(rng(8 + i, 9 + i, 10, 12), { numberFormat: { type: 'NUMBER', pattern: '0.0000' } }, 'numberFormat'));
+    else if (k === 'plan') reqs.push(fmt(rng(8 + i, 9 + i, 13, 26), { backgroundColor: hex('#FEF2CB') }, 'backgroundColor'));
+  });
+  merges.forEach(([r1, r2, c1, c2]) => reqs.push({ mergeCells: { range: rng(8 + r1, 8 + r2, c1, c2), mergeType: 'MERGE_ALL' } }));
+  await g(env, `${SHEETS}${f.id}:batchUpdate`, { method: 'POST', json: { requests: reqs } });
 }
 async function download(req, env, fy, id) {
   const u = await me(req, env), { st } = await loadState(env, fy);
