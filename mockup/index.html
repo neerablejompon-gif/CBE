@@ -2550,8 +2550,8 @@ var HM_LEGEND = {
   narr: function () { return '<span class="ok">' + ico('check', 14) + '<span style="color:var(--ink-2)">เขียนแล้ว</span></span><span class="bad">' + ico('alert', 14) + '<span style="color:var(--ink-2)">อ้างคะแนนแต่ยังไม่เขียน</span></span><span class="mute">' + ico('clock', 14) + '<span style="color:var(--ink-2)">ยังไม่อ้างคะแนน</span></span>'; },
   gap: function () { return HM_LEGEND.prog() + '<span class="warn">' + ico('clock', 14) + '<span style="color:var(--ink-2)">มี GAP แต่ไม่มีแผน</span></span><span class="small muted">ช่องว่าง = ระดับนั้นไม่มี GAP</span>'; }
 };
-/* SCM: the dashboard and the targets are shown per form (SM | CM | รวม). The official SCM score stays SM×50% + CM×50% */
-var SPLIT_DASH = { SCM: 1 };
+/* SCM and KM&IM: the dashboard and the targets are shown per form (SM | CM | รวม, KM | IM | รวม). Official scores keep their fixed shares (SM 50/CM 50, KM 40/IM 60) */
+var SPLIT_DASH = { SCM: 1, KMIM: 1 };
 function isSplit(I) { return I.parts.length > 1 && !!SPLIT_DASH[I.code]; }
 // The indicator as seen through one form: its own topics, sub-issues, score and target
 function partView(I, k) {
