@@ -354,13 +354,13 @@ const COL = c => [...c].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1
 function parseForm(sum, rows) {
   const cell = (r, c) => str((r || [])[COL(c)]).replace(/\r/g, '');
   const num = v => { if (v === '') return null; const n = Number(v); return isNaN(n) ? null : n; };
-  const targets = {}, subs = [];
-  sum.forEach((r, i) => { const a = cell(r, 'A'); if (i + 1 >= 13 && /^\d/.test(a)) targets[a] = num(cell(r, 'D')); });
+  const targets = {}, sumRows = {}, subs = [];
+  sum.forEach((r, i) => { const a = cell(r, 'A'); if (i + 1 >= 13 && /^\d/.test(a)) { targets[a] = num(cell(r, 'D')); sumRows[a] = i + 1; } });
   let sub = null, lv = null, m;
   for (let i = 6; i <= rows.length; i++) {
     const r = rows[i - 1], B = cell(r, 'B');
     if ((m = /^(.*?)\s*\(น้ำหนัก ([\d.]+)\)/.exec(B))) {
-      sub = { code: cell(r, 'A'), name: m[1].trim(), weight: +m[2], target: targets[cell(r, 'A')] ?? null, score: null, levels: [] };
+      sub = { code: cell(r, 'A'), name: m[1].trim(), weight: +m[2], target: targets[cell(r, 'A')] ?? null, sumRow: sumRows[cell(r, 'A')] || null, score: null, levels: [] };
       subs.push(sub); lv = null; continue;
     }
     if (!sub) continue;
@@ -384,7 +384,7 @@ async function form(env, fy, code) {
   if (!f) return null;
   return cached('form:' + f.id, TTL, async () => ({ id: f.id, data: parseForm(...await getRanges(env, f.id, [SUM_TAB + '!A1:D400', FORM_TAB + '!A1:AA2000'])) }));
 }
-const hideRows = (k, v) => k === 'row' || k === 'mrRows' ? undefined : v;
+const hideRows = (k, v) => k === 'row' || k === 'mrRows' || k === 'sumRow' ? undefined : v;
 async function findLevel(env, fy, lvKey) {
   const [, part, code, lv] = lvKey.split('|'), f = await form(env, fy, part), s = f && f.data.subs.find(x => x.code === code);
   return { f, s, L: s && s.levels.find(x => x.level === +lv) };
@@ -536,6 +536,24 @@ async function mirror(env, fy, ops) {
   }
   await Promise.all(Object.keys(byForm).map(id => putRanges(env, id, byForm[id])));
 }
+// The reporter's year-end target score per sub-issue (store patch, key IND|PART|code|self) goes to column D of
+// '1.สรุปรายงานผู้บริหาร' (the sub-issue rows from row 13), which the sheet's own total formula weights.
+// Sub-issues scored from sub-items (keep in sync with SUB_KIDS in index.html): written once every item has a score.
+const SUB_KIDS = { 2570: { SM: { '3.1': [['3.1.1', 5], ['3.1.2', 5], ['3.1.3', 5]], '3.2': [['3.2.1', 5], ['3.2.2', 5]], '3.3': [['3.3.1', 3], ['3.3.2', 3], ['3.3.3', 4]] } } };
+function selfOf(fy, patch, ind, part, code) {
+  const base = `${ind}|${part}|${code}`, kids = ((SUB_KIDS[fy] || {})[part] || {})[code], has = v => v != null && v !== '';
+  if (kids) {
+    const v = kids.map(k => patch[`${base}|${k[0]}|self`]);
+    if (v.every(has)) return kids.reduce((a, k, i) => a + k[1] * +v[i], 0) / kids.reduce((a, k) => a + k[1], 0);
+    if (v.some(has)) return undefined; // partly filled: leave the sheet as it is
+  }
+  return has(patch[base + '|self']) ? +patch[base + '|self'] : undefined;
+}
+async function writeSelf(env, fy, patch, ind, part) {
+  const f = await form(env, fy, part); if (!f) return;
+  const data = f.data.subs.map(s => { const v = s.sumRow ? selfOf(fy, patch, ind, part, s.code) : undefined; return v === undefined ? null : { range: `${SUM_TAB}!D${s.sumRow}`, values: [[v]] }; }).filter(Boolean);
+  await putRanges(env, f.id, data);
+}
 async function writeState(env, fy, at, ops, u) {
   const when = stamp(), updates = [], appends = [];
   ops.forEach(op => {
@@ -565,6 +583,12 @@ async function save(req, env, fy, ctx) {
   await appendRows(env, env.SYSTEM_SHEET_ID, 'log!A:D', logs.map(w => [when, u.id, label(u), w]));
   let mirrored = true;
   try { await mirror(env, fy, ops.filter(op => op.s === 'patch' && op.v && !op.k.endsWith('|self'))); } catch (e) { mirrored = false; console.error('mirror', e.stack || e); }
+  const selfOps = ops.filter(op => op.s === 'patch' && op.k.endsWith('|self'));
+  if (selfOps.length) {
+    const patch = Object.assign({}, st.patch); selfOps.forEach(op => { if (op.v == null) delete patch[op.k]; else patch[op.k] = op.v; });
+    const parts = [...new Set(selfOps.map(op => op.k.split('|').slice(0, 2).join('|')))];
+    try { for (const ip of parts) await writeSelf(env, fy, patch, ...ip.split('|')); } catch (e) { mirrored = false; console.error('mirror self', e.stack || e); }
+  }
   const tell = onCfgChange(env, new URL(req.url).origin, cfgBefore, ops).catch(e => console.error('line cfg', e.stack || e));
   if (ctx && ctx.waitUntil) ctx.waitUntil(tell); else await tell;
   return { ok: true, at: when, mirrored };
@@ -816,7 +840,7 @@ async function exportForm(req, env, fy) {
   if (!f) fail(404, 'ยังไม่ได้ผูกแบบฟอร์ม ' + part + ' ปีบัญชี ' + fy);
   const { st } = await loadState(env, fy), pre = ind + '|' + part + '|';
   const ops = Object.keys(st.patch).filter(k => k.startsWith(pre) && !k.endsWith('|self') && st.patch[k]).map(k => ({ s: 'patch', k, v: st.patch[k] }));
-  try { await mirror(env, fy, ops); } catch (e) { console.error('export mirror', e.stack || e); } // still export what the sheet holds
+  try { await mirror(env, fy, ops); await writeSelf(env, fy, st.patch, ind, part); } catch (e) { console.error('export mirror', e.stack || e); } // still export what the sheet holds
   const r = await g(env, `${DRIVE}${encodeURIComponent(f.id)}/export?mimeType=${encodeURIComponent(XLSX_MIME)}`);
   const d = bkk(), name = `CBE ${fy} ${part} รายงานผล ${d.getUTCDate()} ${MONTHS[fyMonth(d)]} ${d.getUTCFullYear() + 543}.xlsx`;
   await appendRows(env, env.SYSTEM_SHEET_ID, 'log!A:D', [[stamp(), u.id, label(u), 'ส่งออก Excel ' + part]]);
