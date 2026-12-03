@@ -24,7 +24,8 @@
 //   AI_DAILY_NEURONS stop calling the AI after this many Neurons per UTC day (default 8000 of the free 10,000)
 
 const IND_PARTS = { CG: ['CG'], SP: ['SP'], RM: ['RM'], SCM: ['SM', 'CM'], DT: ['DT'], HCM: ['HCM'], KMIM: ['KM', 'IM'], IA: ['IA'] };
-const STORES = ['patch', 'wf', 'wfnote', 'tri', 'trinote', 'unlock', 'cfg', 'ai'];
+// pfb: กปม. feedback on a level's plans (key IND|PART|code|lv → { p, g, at }); pfsent: when it was sent to the form's reporters (IND|PART → { at, t, n })
+const STORES = ['patch', 'wf', 'wfnote', 'tri', 'trinote', 'unlock', 'cfg', 'ai', 'pfb', 'pfsent'];
 const WF = ['draft', 'submitted', 'approved', 'returned'];
 const MONTHS = ['ต.ค.', 'พ.ย.', 'ธ.ค.', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.'];
 const SUM_TAB = "'1.สรุปรายงานผู้บริหาร'", FORM_TAB = "'2.ผลตามเกณฑ์และ GAP'";
@@ -342,9 +343,11 @@ async function loadState(env, fy, pre) {
 function stateFor(u, st) {
   if (u.role !== 'reporter') return st;
   const mine = k => k === u.ind || k.startsWith(u.ind + ':') || k.startsWith(u.ind + '|') || k.split('|')[1] === u.ind, out = {};
-  STORES.forEach(s => { out[s] = {}; Object.keys(st[s]).filter(mine).forEach(k => { out[s][k] = st[s][k]; }); });
+  STORES.forEach(s => { out[s] = {}; Object.keys(st[s] || {}).filter(mine).forEach(k => { out[s][k] = st[s][k]; }); });
   out.cfg = st.cfg; // plan-entry windows apply to every reporter
   out.ai = {}; // AI pre-check results are for กปม. only
+  // plan feedback: only what กปม. has sent, not drafts
+  Object.keys(out.pfb).forEach(k => { const sn = (st.pfsent || {})[k.split('|').slice(0, 2).join('|')]; if (!sn || !(out.pfb[k].at <= sn.at)) delete out.pfb[k]; });
   return out;
 }
 
@@ -495,7 +498,7 @@ async function check(env, fy, u, st, op) {
     if (op.v && Array.isArray(op.v.gs) && planClosed(st, 'gap') && plans(op.v.gs) !== plans(prev.gs || (Array.isArray(prev.gapPlan) && prev.gapPlan.some(Number) ? [{ p: prev.gapPlan }] : []))) fail(409, 'ปิดรับการแก้ไขแผนปรับปรุง GAP แล้ว');
   } else if (op.s === 'ai') {
     fail(403, 'ผล AI บันทึกโดยระบบเท่านั้น');
-  } else if (audit && (op.s === 'wf' ? isSelf(u, op.k.split('|')[0]) : op.s === 'wfnote' ? isSelf(u, op.k.split(':')[0].split('|')[0]) : op.s === 'tri' || op.s === 'trinote' ? isSelf(u, op.k.split('|')[1]) : op.s === 'unlock' ? isSelf(u, op.k.split('|')[0]) : false)) {
+  } else if (audit && (op.s === 'wf' ? isSelf(u, op.k.split('|')[0]) : op.s === 'wfnote' ? isSelf(u, op.k.split(':')[0].split('|')[0]) : op.s === 'tri' || op.s === 'trinote' ? isSelf(u, op.k.split('|')[1]) : op.s === 'pfb' || op.s === 'pfsent' ? isSelf(u, op.k.split('|')[0]) : op.s === 'unlock' ? isSelf(u, op.k.split('|')[0]) : false)) {
     fail(403, SELF_MSG);
   } else if (op.s === 'wf') {
     if (audit ? !WF.includes(op.v) : !(reporter && op.k === wfKeyOf(u.ind, u.part) && op.v === 'submitted' && editable(st, u))) fail(403, 'ไม่มีสิทธิ์เปลี่ยนสถานะรายงานนี้');
@@ -589,6 +592,10 @@ async function save(req, env, fy, ctx) {
     const parts = [...new Set(selfOps.map(op => op.k.split('|').slice(0, 2).join('|')))];
     try { for (const ip of parts) await writeSelf(env, fy, patch, ...ip.split('|')); } catch (e) { mirrored = false; console.error('mirror self', e.stack || e); }
   }
+  const sentOps = ops.filter(op => op.s === 'pfsent' && op.v);
+  if (sentOps.length) { const pfb = Object.assign({}, st.pfb); ops.filter(op => op.s === 'pfb').forEach(op => { if (op.v == null) delete pfb[op.k]; else pfb[op.k] = op.v; });
+    const was = st.pfsent, t2 = Promise.all(sentOps.map(op => pfNotice(env, new URL(req.url).origin, op.k, pfb, (was[op.k] || {}).at || 0, op.v.at || Date.now()))).catch(e => console.error('line pf', e.stack || e));
+    if (ctx && ctx.waitUntil) ctx.waitUntil(t2); else await t2; }
   const tell = onCfgChange(env, new URL(req.url).origin, cfgBefore, ops).catch(e => console.error('line cfg', e.stack || e));
   if (ctx && ctx.waitUntil) ctx.waitUntil(tell); else await tell;
   return { ok: true, at: when, mirrored };
@@ -1219,6 +1226,17 @@ async function deadlineMsg(env, fy, origin) {
     panels: [[box('horizontal', [txt(String(Math.max(0, left)), { size: '3xl', weight: 'bold', color: left <= 2 ? '#E2600F' : C.blue, flex: 0 }), txt(left > 0 ? 'วันก่อนครบกำหนด' : 'ครบกำหนดวันนี้', { size: 'sm', color: C.ink, weight: 'bold', flex: 0, gravity: 'bottom', margin: 'md' })], { justifyContent: 'center' }),
       tl, txt('รายงานผลทุกเดือน ภายในวันที่ 5 ของเดือนถัดไป', { size: 'xxs', color: C.mute, align: 'center', margin: 'md' })]],
     body: [txt('ช่วงกรอกแผน', { weight: 'bold', color: C.ink })].concat(Object.keys(WIN_NAME).map(winRow)), url: origin + '/?tab=report', button: 'เปิดหน้ารายงานผล' }));
+}
+// กปม. sent plan feedback for one form: the form's linked reporters get one card listing the new items
+async function pfNotice(env, origin, key, pfb, from, to) {
+  if (!env.LINE_CHANNEL_TOKEN) return;
+  const [ind, part] = key.split('|'), items = Object.keys(pfb).filter(k => k.startsWith(key + '|') && pfb[k].at > from && pfb[k].at <= to).sort()
+    .map(k => { const [, , code, lv] = k.split('|'), x = pfb[k]; return [code + ' ระดับ ' + lv, [x.p ? 'แผน: ' + x.p : '', x.g ? 'GAP: ' + x.g : ''].filter(Boolean).join('\n').slice(0, 300)]; });
+  if (!items.length) return;
+  const sys = await system(env), links = (await lineRows(env)).filter(r => r.user && sys.users[r.id] && sys.users[r.id].roles.some(x => x.role === 'reporter' && x.ind === ind && (!x.part || x.part === part)));
+  const msg = flex(`กปม. ส่งข้อเสนอแนะต่อแผน ${part} ${items.length} ระดับ`, bubble({ tone: C.blue, tag: 'ข้อเสนอแนะต่อแผน', eyebrow: 'กองประเมินผล · ' + thDay(todayIso()), title: `ข้อเสนอแนะต่อแผน ${part}`, sub: `${items.length} ระดับ · ดูรายละเอียดและปรับแผนในระบบ`,
+    body: listBlock('รายการ', C.ink, items, 8, true), url: origin + '/?tab=plan', button: 'เปิดหน้าแผน' }));
+  for (const r of links) await linePush(env, r.user, [msg], 'pf|' + key + '|' + to + '|' + r.id);
 }
 // Plan-entry window message to every linked reporter: kind = open | close | closing
 async function broadcastWindow(env, sys, links, k, c, kind, origin, send) {

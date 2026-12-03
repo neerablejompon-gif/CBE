@@ -172,6 +172,17 @@ await ok('webhook error → apology reply instead of silence', async () => {
   try { const r = await hook([msgEv('U-rep', 'สถานะ')]); assert.equal(r.status, 200); assert.match(lineCalls.at(-1).body.messages[0].text, /ระบบขัดข้อง/); }
   finally { books.sys.line = saved; }
 });
+await ok('plan feedback: กปม. drafts stay hidden; sending shows them to the reporter and pushes one LINE card', async () => {
+  const at = Date.now();
+  assert.equal((await post('/api/save', rep, { fy: 2570, ops: [{ s: 'pfb', k: 'RM|RM|1.1|1', v: { p: 'x', g: '', at } }], log: [] })).status, 403, 'reporters cannot write feedback');
+  assert.equal((await post('/api/save', aud, { fy: 2570, ops: [{ s: 'pfb', k: 'RM|RM|1.1|1', v: { p: 'ควรเริ่มกิจกรรมตั้งแต่ไตรมาส 1', g: '', at } }, { s: 'pfb', k: 'RM|RM|1.2|1', v: { p: '', g: 'ระบุแนวทางให้ตรง GAP', at } }], log: [] })).status, 200);
+  assert.doesNotMatch(await bootOf(rep), /ควรเริ่มกิจกรรม/, 'draft hidden from the reporter');
+  lineCalls.length = 0;
+  assert.equal((await post('/api/save', aud, { fy: 2570, ops: [{ s: 'pfsent', k: 'RM|RM', v: { at: at + 1, t: 'x', n: 2 } }], log: [] })).status, 200);
+  assert.match(await bootOf(rep), /ควรเริ่มกิจกรรมตั้งแต่ไตรมาส 1/);
+  const push = lineCalls.filter(c => c.path === '/v2/bot/message/push'); assert.equal(push.length, 1); assert.equal(push[0].body.to, 'U-rep');
+  assert.match(push[0].body.messages[0].altText, /ข้อเสนอแนะต่อแผน RM 2 ระดับ/); assert.match(JSON.stringify(push[0].body.messages[0].contents), /GAP: ระบุแนวทางให้ตรง GAP/);
+});
 await ok('password change is announced on LINE when linked', async () => {
   lineCalls.length = 0; const r = await post('/api/password', rep, { current: 'Rubber2570x', next: 'Rubber2570y' }); rep = cookieOf(r); PW['3002'] = 'Rubber2570y';
   const push = lineCalls.find(c => c.path === '/v2/bot/message/push'); assert.equal(push.body.to, 'U-rep'); assert.match(push.body.messages[0].altText, /รหัสผ่านถูกเปลี่ยน/);
