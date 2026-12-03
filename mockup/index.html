@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-01.2">
+<meta name="cbe-build" content="2026-12-03.1">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -1363,6 +1363,16 @@ td, th, .trow, .pl td, .doc, .lib-head { border-color: var(--hair-in) !important
 .tg-kid small { display: block; color: var(--ink-3); font-size: 12px; } .tg-kid .input { font: 700 16px var(--num); min-height: 40px; }
 .tg-f { grid-column: 1 / -1; font: 600 12.5px var(--num); color: var(--ink-2); background: var(--field); padding: 6px 10px; border-radius: 8px; overflow-x: auto; white-space: nowrap; }
 .xl-btn svg { color: #107C41; }
+.rv-mode { margin-bottom: 12px; } .rv-mode .count, .seg .count { font: 700 11px var(--num); padding: 0 6px; border-radius: 99px; background: var(--bad); color: #fff; margin-left: 4px; }
+.pf-steps { display: flex; flex-direction: column; gap: 3px; overflow-x: auto; font-size: 12px; }
+.pf-mh, .pf-row { display: grid; grid-template-columns: minmax(150px, 1fr) repeat(12, 30px) 44px; gap: 2px; align-items: center; min-width: 560px; }
+.pf-mh span { font-size: 10.5px; color: var(--ink-3); text-align: center; } .pf-n { min-width: 0; }
+.pf-c { height: 22px; border-radius: 4px; background: var(--field); display: grid; place-items: center; font: 600 10.5px var(--num); color: var(--ink-3); }
+.pf-c.on { background: var(--primary-soft); color: var(--primary); } .pf-c.t { background: none; color: var(--ink); }
+.pf-box { padding: 12px 14px; border-radius: 14px; background: var(--info-bg); border: 1px solid color-mix(in srgb, var(--info) 30%, transparent); margin-bottom: 14px; }
+.pf-box b { display: flex; align-items: center; gap: 6px; color: var(--info); } .pf-box p { margin: 6px 0 0; white-space: pre-wrap; font-size: 13.5px; }
+.pf-panel { margin-bottom: 20px; } .pf-item { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; width: 100%; text-align: left; padding: 10px 12px; border: 0; border-top: 1px solid var(--hair); background: none; font: inherit; color: var(--ink); cursor: pointer; white-space: pre-wrap; }
+.pf-item:hover { background: var(--primary-soft); } .pf-item .code { font-weight: 700; color: var(--primary); }
 </style>
 </head>
 <body>
@@ -1472,7 +1482,7 @@ function store(k, v) {
 }
 
 /* ================= live system: _worker.js serves data-2570.js with CBE_API, edits sync to Google Sheets ================= */
-var API = window.CBE_API || null, API_STORES = { patch: 1, wf: 1, wfnote: 1, tri: 1, trinote: 1, unlock: 1, cfg: 1 };
+var API = window.CBE_API || null, API_STORES = { patch: 1, wf: 1, wfnote: 1, tri: 1, trinote: 1, unlock: 1, cfg: 1, pfb: 1, pfsent: 1 };
 var OUTBOX = { ops: {}, log: [] }, SENDING = Promise.resolve(), flushT, SAVE_FAILS = 0;
 // Send only the keys that changed since the last save; the server checks each one against the user's rights
 function queueDiff(name, obj) {
@@ -1825,6 +1835,7 @@ function precheck(I, m) {
 }
 var RUNS = {}; // code → { at, res } (in memory; re-run is cheap)
 var TRI = store('tri' + FY) || {}; // finding id → 'confirm' | 'dismiss'
+var PFB = store('pfb' + FY) || {}, PFS = store('pfsent' + FY) || {}; // plan feedback by level key { p, g, at } · sent time per form IND|PART
 var TRI_NOTE = store('trinote' + FY) || {}; // finding id → auditor note sent with a return
 var UNLOCK = store('unlock' + FY) || {};
 // Plan-entry windows set by กปม.: when open (and today is within the dates) reporters may change monthly plans; results stay editable either way
@@ -1851,7 +1862,7 @@ function winBar(k) {
 // Switch the whole app to another fiscal year; only the current year takes edits
 function setYear(fy) {
   FY = fy; INDS = yearInds(fy);
-  P = store('patch' + fy) || {}; UNLOCK = store('unlock' + fy) || {}; WFS = store('wf' + fy) || {}; WF_NOTE = store('wfnote' + fy) || {}; TRI = store('tri' + fy) || {}; TRI_NOTE = store('trinote' + fy) || {}; CFG = store('cfg' + fy) || {}; AI_RES = store('ai' + fy) || {};
+  P = store('patch' + fy) || {}; UNLOCK = store('unlock' + fy) || {}; WFS = store('wf' + fy) || {}; WF_NOTE = store('wfnote' + fy) || {}; TRI = store('tri' + fy) || {}; TRI_NOTE = store('trinote' + fy) || {}; CFG = store('cfg' + fy) || {}; AI_RES = store('ai' + fy) || {}; PFB = store('pfb' + fy) || {}; PFS = store('pfsent' + fy) || {};
   if (fy === CUR_FY && !INDS.patched) { applyPatches(); INDS.patched = true; }
   RUNS = {}; S.month = fy === CUR_FY ? curMonth() : 11; S.rv = null; S.fid = null; S.returning = false;
 }
@@ -2345,6 +2356,7 @@ function kpi(label, icon, val, unit, meta, bar, cls) {
 
 /* ================= auditor workspace: queue | findings | detail ================= */
 function vReview() {
+  if (S.rvMode === 'plan') return vPlanReview();
   var order = { submitted: 0, returned: 1, approved: 2, draft: 3 };
   var rows = INDS.map(function (I) { return { I: I, c: indCalc(I, S.month), w: wfOf(I) }; }).sort(function (a, b) { return order[a.w] - order[b.w]; });
   if (!S.rv || !indBy(S.rv)) S.rv = rows[0].I.code;
@@ -2399,7 +2411,7 @@ function vReview() {
     : '<div class="decide glass"><div class="sum">' + chip(WF[w]) + ' <span class="muted small">' + (w === 'draft' ? 'ผู้รายงานยังไม่ส่งตรวจ · ผลด้านบนเป็นการตรวจล่วงหน้า' : w === 'returned' ? 'ส่งกลับแล้ว รอผู้รายงานแก้ไข' : 'อนุมัติแล้ว') + '</span></div><button class="btn" data-ind="' + I.code + '">' + ico('grid', 16) + 'เปิด workspace</button></div>';
   var keys = S.keysHelp ? '<div class="keys glass" role="note" aria-label="คีย์ลัด"><span><kbd>J</kbd> / <kbd>↓</kbd> ข้อค้นพบถัดไป</span><span><kbd>K</kbd> / <kbd>↑</kbd> ก่อนหน้า</span><span><kbd>C</kbd> ยืนยันเป็นประเด็น</span><span><kbd>D</kbd> ไม่เป็นประเด็น</span><span><kbd>O</kbd> เปิดหน้ารายงาน</span><span><kbd>]</kbd> / <kbd>[</kbd> ตัวชี้วัดถัดไป/ก่อนหน้า</span><span><kbd>R</kbd> ตรวจเบื้องต้นอีกครั้ง</span><span><kbd>?</kbd> แสดง/ซ่อนรายการนี้</span></div>' : '';
   var triaged = res.findings.filter(function (f) { return TRI[f.id]; }).length;
-  return '<section class="view"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h1>พื้นที่ผู้ตรวจสอบ</h1>' +
+  return '<section class="view">' + rvModeSeg() + '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h1>พื้นที่ผู้ตรวจสอบ</h1>' +
       '<div class="meta-line"><span>รอตรวจ <b>' + waiting + '</b></span><span>ต้องแก้ไข <b class="bad">' + tot.critical + '</b></span><span>ควรตรวจ <b class="warn">' + tot.warning + '</b></span><span>อนุมัติแล้ว <b>' + rows.filter(function (r) { return r.w === 'approved'; }).length + '/8</b></span></div></div>' +
       '<button class="btn sm" data-act="keys" aria-pressed="' + !!S.keysHelp + '"><kbd>?</kbd> คีย์ลัด</button></div>' + keys +
     '<div class="rv3"><nav class="pane glass" aria-label="ตัวชี้วัดที่ส่งมาตรวจ"><div class="pane-h"><b class="small muted">ตัวชี้วัด</b></div><div class="pane-b qlist">' + queue + '</div></nav>' +
@@ -2409,6 +2421,94 @@ function vReview() {
           '<span class="small muted">แสดง ' + list.length + ' · คัดกรองแล้ว ' + triaged + '/' + res.findings.length + (aiUsage() ? ' · AI วันนี้ใช้โควตา ' + Math.min(100, Math.round(aiUsage().n / aiUsage().limit * 100)) + '%' : '') + '</span></div><div class="pane-b" role="listbox" aria-label="ข้อค้นพบ" id="flist">' + rowsHtml + '</div></div>' +
       '<div class="pane glass"><div class="pane-b" style="padding:18px 20px" id="fdetail">' + detail + '</div></div></div>' +
     decide + '</section>';
+}
+/* ================= plan review (กปม.): action plan + GAP plan per level, feedback sent to the form's reporters ================= */
+function rvModeSeg() {
+  var n = INDS.reduce(function (a, I) { return a + sum(I.parts.map(function (p) { return pfNew(I, p.key); })); }, 0);
+  return '<div class="seg rv-mode" role="group" aria-label="ประเภทงานตรวจ"><button data-rvmode="report" aria-pressed="' + (S.rvMode !== 'plan') + '">' + ico('shield', 15) + 'ตรวจรายงานผล</button><button data-rvmode="plan" aria-pressed="' + (S.rvMode === 'plan') + '">' + ico('calendar', 15) + 'ตรวจแผน' + (n ? ' <span class="count">' + n + '</span>' : '') + '</button></div>';
+}
+var PF_FLAG = {
+  noplan: { t: 'ยังไม่มีแผน', c: 'warn', i: 'calendar' }, gapnoplan: { t: 'มี GAP แต่ไม่มีแผนปรับปรุง', c: 'bad', i: 'trend' },
+  gapnoact: { t: 'ยังไม่ระบุแนวทางปรับปรุง', c: 'warn', i: 'edit' }, backload: { t: 'แผนกระจุกไตรมาส 4', c: 'info', i: 'clock' }
+};
+// Things worth a look before reading a plan; they only point, กปม. decides
+function planFlags(L) {
+  var st = L.steps.filter(hasPlan), gs = (L.gsteps || []).filter(hasPlan), out = [], all = st.concat(gs), q4 = 0, tot = 0;
+  if (!st.length) out.push('noplan');
+  if (gapApplies(L) && !gs.length) out.push('gapnoplan');
+  if (L.gap && !(L.action || '').trim()) out.push('gapnoact');
+  all.forEach(function (x) { tot += sum(x.plan); q4 += sum(x.plan.slice(9)); });
+  if (tot && q4 / tot >= .6) out.push('backload');
+  return out;
+}
+function pfKey(s, L) { return lvKey(s, L); }
+function pfPart(key) { return key.split('|').slice(0, 2).join('|'); }
+// Reporters see feedback once กปม. has sent it; กปม. sees drafts too
+function pfSeen(key) { var x = PFB[key]; if (!x) return null; if (isAudit()) return x; var sn = PFS[pfPart(key)]; return sn && x.at <= sn.at ? x : null; }
+function pfNew(I, part) { var sn = PFS[I.code + '|' + part], t = sn ? sn.at : 0; return Object.keys(PFB).filter(function (k) { return k.indexOf(I.code + '|' + part + '|') === 0 && PFB[k].at > t; }).length; }
+function pfMini(x) { var pl = x.plan, mx = Math.max.apply(null, pl.concat([1])); return '<span class="pf-mini" aria-hidden="true">' + pl.map(function (v) { return '<i style="height:' + (v ? Math.max(12, v / mx * 100) : 0) + '%"></i>'; }).join('') + '</span>'; }
+function pfSteps(arr, gap) {
+  arr = arr.filter(hasPlan);
+  if (!arr.length) return '<p class="small muted" style="margin:0">ยังไม่มี' + (gap ? 'แผนปรับปรุง GAP' : 'แผน') + '</p>';
+  return '<div class="pf-steps"><div class="pf-mh"><span></span>' + MONTHS.map(function (mm) { return '<span>' + mm + '</span>'; }).join('') + '<span>เป้า</span></div>' + arr.map(function (x, i) {
+    return '<div class="pf-row"><span class="pf-n">' + (i + 1) + '. ' + esc(x.name || '(ไม่ระบุชื่อ)') + (x.unit ? ' <small class="muted">· ' + esc(x.unit) + '</small>' : '') + '</span>' +
+      x.plan.map(function (v) { return '<span class="pf-c' + (+v ? ' on' : '') + '">' + (+v ? fmt(+v, +v % 1 ? 1 : 0) : '') + '</span>'; }).join('') + '<span class="pf-c t">' + fmt(x.mode === 'pct' ? 100 : stTarget(x), 0) + (x.mode === 'pct' ? '%' : '') + '</span></div>';
+  }).join('') + '</div>';
+}
+function vPlanReview() {
+  var I = indBy(S.prv) || INDS[0]; S.prv = I.code;
+  var part = I.parts.length > 1 ? (S.prp && I.parts.some(function (p) { return p.key === S.prp; }) ? S.prp : I.parts[0].key) : I.parts[0].key, pf = S.pff || 'flag';
+  var queue = INDS.map(function (J) {
+    var fl = 0, fb = 0; J.subs.forEach(function (s) { s.levels.forEach(function (L) { if (planFlags(L).length) fl++; if (PFB[pfKey(s, L)]) fb++; }); });
+    var nw = sum(J.parts.map(function (p) { return pfNew(J, p.key); }));
+    return '<button class="q2" data-prv="' + J.code + '"' + (J === I ? ' aria-current="true"' : '') + '><b>' + J.no + ' · ' + esc(J.label) + '</b><span class="qm"><span class="warn">ควรดู ' + fl + '</span> · ข้อเสนอแนะ ' + fb + (nw ? ' · <span class="bad">ยังไม่ส่ง ' + nw + '</span>' : '') + '</span></button>';
+  }).join('');
+  var items = []; I.subs.forEach(function (s) { if (s.part !== part) return; s.levels.forEach(function (L) { var f = planFlags(L), k = pfKey(s, L); items.push({ s: s, L: L, f: f, k: k, fb: PFB[k] }); }); });
+  var cnt = { all: items.length, flag: items.filter(function (x) { return x.f.length; }).length, fb: items.filter(function (x) { return x.fb; }).length };
+  var shown = items.filter(function (x) { return pf === 'all' || (pf === 'flag' ? x.f.length : x.fb); });
+  if (!S.pfl || !items.some(function (x) { return x.k === S.pfl; })) S.pfl = (shown[0] || items[0] || {}).k || null;
+  var sel = items.filter(function (x) { return x.k === S.pfl; })[0], sent = PFS[I.code + '|' + part], nw = pfNew(I, part), self = isSelfRv(I.code);
+  var list = shown.length ? shown.map(function (x) {
+    return '<button class="frow" data-pfl="' + esc(x.k) + '" role="option" aria-selected="' + (x.k === S.pfl) + '"><span class="dot ' + (x.f.some(function (f) { return PF_FLAG[f].c === 'bad'; }) ? 'critical' : x.f.length ? 'warning' : 'info') + '"></span><span style="min-width:0"><span class="t">' + esc(x.s.label) + ' ระดับ ' + x.L.level + '</span>' +
+      '<span class="small muted">' + (x.f.length ? x.f.map(function (f) { return PF_FLAG[f].t; }).join(' · ') : 'ไม่มีข้อสังเกตอัตโนมัติ') + '</span></span><span class="mk">' + (x.fb ? '<span class="' + (sent && x.fb.at <= sent.at ? 'ok' : 'warn') + '" title="' + (sent && x.fb.at <= sent.at ? 'ส่งแล้ว' : 'ร่าง ยังไม่ส่ง') + '">' + ico('edit', 15) + '</span>' : '') + '</span></button>';
+  }).join('') : '<div class="empty">' + ico('check') + 'ไม่มีรายการตามตัวกรองนี้</div>';
+  var detail = !sel ? '<div class="empty">' + ico('calendar') + 'เลือกระดับเพื่อดูแผน</div>' : (function (x) {
+    var L = x.L, fb = x.fb || {}, isSent = x.fb && sent && x.fb.at <= sent.at, dis = self || FY !== CUR_FY ? ' disabled' : '';
+    return '<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;gap:6px;flex-wrap:wrap">' + x.f.map(function (f) { return chip(PF_FLAG[f]); }).join('') + '</div><h2 style="font-size:18px">' + esc(x.s.label) + ' ระดับ ' + L.level + '</h2><p class="sub" style="margin:0">' + esc(x.s.name) + '</p></div>' +
+      '<div class="dsec"><h4>ค่าเกณฑ์</h4><p class="criteria clamp" style="font-size:13.5px">' + (esc(critText(L)) || '<span class="muted">–</span>') + '</p></div>' +
+      '<div class="dsec"><h4>' + ico('calendar', 15) + ' แผนการดำเนินงาน</h4>' + pfSteps(L.steps, false) + '</div>' +
+      '<div class="dsec"><h4>' + ico('trend', 15) + ' แผนปรับปรุง GAP</h4>' + (gapApplies(L) ? (L.gap ? '<p class="small" style="margin:0 0 6px"><b>GAP:</b> ' + esc(L.gap) + '</p>' : '') + ((L.action || '').trim() ? '<p class="small" style="margin:0 0 6px"><b>แนวทาง:</b> ' + esc(L.action) + '</p>' : '') + pfSteps(L.gsteps || [], true) : '<p class="small muted" style="margin:0">ระดับนี้ไม่มี GAP</p>') + '</div>' +
+      (self ? '<p class="small warn" style="margin:0">' + ico('lock', 13) + ' ' + SELF_MSG + '</p>' : '') +
+      '<div class="dsec"><label class="label" for="pfp">ข้อเสนอแนะต่อแผนการดำเนินงาน</label><textarea id="pfp" rows="3" data-pfb="' + esc(x.k) + '|p" placeholder="เช่น ควรกระจายกิจกรรมให้เริ่มตั้งแต่ไตรมาส 1"' + dis + '>' + esc(fb.p || '') + '</textarea>' +
+        (gapApplies(L) ? '<label class="label" for="pfg" style="margin-top:8px">ข้อเสนอแนะต่อแผนปรับปรุง GAP</label><textarea id="pfg" rows="3" data-pfb="' + esc(x.k) + '|g" placeholder="เช่น แนวทางยังไม่ตอบข้อเสนอแนะของ สคร. เรื่อง…"' + dis + '>' + esc(fb.g || '') + '</textarea>' : '') +
+        '<p class="small muted" id="pfState" style="margin:6px 0 0">' + (x.fb ? (isSent ? ico('check', 13) + ' ส่งให้ผู้รับผิดชอบแล้ว · แก้ไขแล้วต้องกดส่งอีกครั้ง' : ico('clock', 13) + ' ร่าง · ยังไม่ส่งให้ผู้รับผิดชอบ') : 'บันทึกอัตโนมัติขณะพิมพ์ · ผู้รับผิดชอบเห็นเมื่อกด "ส่งข้อเสนอแนะ"') + '</p></div>' +
+      '<div class="dsec" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="pf-open" data-kind="plan" data-k="' + esc(x.s.uid) + '|' + L.level + '">' + ico('calendar', 15) + 'เปิดหน้าแผน</button>' + (gapApplies(L) ? '<button class="btn sm" data-act="pf-open" data-kind="gap" data-k="' + esc(x.s.uid) + '|' + L.level + '">' + ico('trend', 15) + 'เปิดหน้าแผน GAP</button>' : '') + '</div>';
+  })(sel);
+  var partSeg = I.parts.length > 1 ? '<div class="seg" role="group" aria-label="แบบฟอร์ม">' + I.parts.map(function (p) { return '<button data-prp="' + p.key + '" aria-pressed="' + (p.key === part) + '">' + p.key + (pfNew(I, p.key) ? ' <span class="count">' + pfNew(I, p.key) + '</span>' : '') + '</button>'; }).join('') + '</div>' : '';
+  var fseg = '<div class="seg" role="group" aria-label="กรอง">' + [['flag', 'ควรดู'], ['fb', 'มีข้อเสนอแนะ'], ['all', 'ทั้งหมด']].map(function (o) { return '<button data-pff="' + o[0] + '" aria-pressed="' + (pf === o[0]) + '">' + o[1] + ' <b class="num">' + cnt[o[0]] + '</b></button>'; }).join('') + '</div>';
+  var decide = '<div class="decide glass"><div class="sum"><b>' + esc(I.label) + (I.parts.length > 1 ? ' · ' + part : '') + '</b> · ข้อเสนอแนะ ' + cnt.fb + ' ระดับ' + (nw ? ' · <span class="warn">ยังไม่ส่ง ' + nw + '</span>' : '') +
+      '<br><span class="muted small">' + (sent ? 'ส่งล่าสุด ' + esc(sent.t || '') : 'ยังไม่เคยส่ง') + ' · ผู้รับผิดชอบเห็นในหน้า "งานของฉัน" และหน้าแผน และได้รับ LINE (ถ้าผูกบัญชี)</span></div>' +
+    '<button class="btn primary" data-act="pf-send" data-part="' + part + '"' + (nw && !self && FY === CUR_FY ? '' : ' disabled') + '>' + ico('send', 16) + 'ส่งข้อเสนอแนะ' + (nw ? ' (' + nw + ')' : '') + '</button></div>';
+  return '<section class="view">' + rvModeSeg() + '<div><h1>ตรวจแผน</h1><p class="lead">แผนการดำเนินงานและแผนปรับปรุง GAP รายระดับ · ระบบชี้ระดับที่ควรดูก่อน · เขียนข้อเสนอแนะ แล้วกดส่งครั้งเดียวต่อแบบฟอร์ม</p></div>' +
+    '<div class="rv3"><nav class="pane glass" aria-label="ตัวชี้วัด"><div class="pane-h"><b class="small muted">ตัวชี้วัด</b></div><div class="pane-b qlist">' + queue + '</div></nav>' +
+      '<div class="pane glass"><div class="pane-h" style="display:flex;flex-direction:column;gap:8px"><b>' + I.no + ' · ' + esc(I.label) + '</b><div style="display:flex;gap:8px;flex-wrap:wrap">' + partSeg + fseg + '</div></div><div class="pane-b" role="listbox" aria-label="ระดับ">' + list + '</div></div>' +
+      '<div class="pane glass"><div class="pane-b" style="padding:18px 20px">' + detail + '</div></div></div>' + decide + '</section>';
+}
+function pfSend(part) {
+  var I = indBy(S.prv), k = I.code + '|' + part, n = pfNew(I, part); if (!n) return;
+  PFS[k] = { at: Date.now(), t: thDate(new Date()) + ' ' + new Date().toTimeString().slice(0, 5), n: n }; store('pfsent' + FY, PFS);
+  logIt('ส่งข้อเสนอแนะต่อแผน ' + I.label + (I.parts.length > 1 ? ' (' + part + ')' : '') + ' ' + n + ' ระดับ'); render(); toast('ส่งข้อเสนอแนะ ' + n + ' ระดับให้ผู้รับผิดชอบแล้ว', 'send');
+}
+// Reporter side: the feedback กปม. sent, in the plan drawer and on "งานของฉัน"
+function pfBox(s, L, kind) {
+  var x = pfSeen(pfKey(s, L)); if (!x) return '';
+  var t = kind === 'gs' ? x.g : x.p, o = kind === 'gs' ? x.p : x.g; if (!t && !o) return '';
+  return '<div class="pf-box"><b>' + ico('shield', 15) + ' ข้อเสนอแนะจาก กปม.' + (isAudit() && !(PFS[pfPart(pfKey(s, L))] && x.at <= PFS[pfPart(pfKey(s, L))].at) ? ' <span class="small warn">(ร่าง ยังไม่ส่ง)</span>' : '') + '</b>' +
+    (t ? '<p>' + esc(t) + '</p>' : '') + (o ? '<p class="small muted">' + (kind === 'gs' ? 'ต่อแผนการดำเนินงาน: ' : 'ต่อแผนปรับปรุง GAP: ') + esc(o) + '</p>' : '') + '</div>';
+}
+function pfMine(I) {
+  var out = []; I.subs.forEach(function (s) { if (U.part && s.part !== U.part) return; s.levels.forEach(function (L) { var x = pfSeen(pfKey(s, L)); if (x && (x.p || x.g)) out.push({ s: s, L: L, x: x }); }); });
+  return out;
 }
 function findingList(I) {
   return runFor(I).res.findings.filter(function (f) { return (!S.rule || f.r === S.rule) && (!S.rpart || f.s.part === S.rpart) && (!S.sev || S.sev === 'all' || f.sev === S.sev); });
@@ -2484,6 +2584,12 @@ function myWork(I, m) {
   });
   return { subs: subs, ready: ready, groups: groups, next: next, bad: bad, todo: subs.length - ready };
 }
+function pfPanel(I) {
+  var it = pfMine(I); if (!it.length) return '';
+  return '<div class="panel glass pf-panel"><div class="panel-head"><div><h2>' + ico('shield', 18) + ' ข้อเสนอแนะต่อแผนจาก กปม.</h2><p class="sub">' + it.length + ' ระดับ · กดเพื่อเปิดแผนของระดับนั้น</p></div></div>' + it.map(function (o) {
+    return '<button class="pf-item" data-tab="' + (o.x.p ? 'plan' : 'gap') + '" data-pick="' + esc(o.s.uid) + '|' + o.L.level + '"><span class="code">' + esc(o.s.label) + ' ระดับ ' + o.L.level + '</span><span>' + (o.x.p ? '<b>แผน:</b> ' + esc(o.x.p) : '') + (o.x.p && o.x.g ? '<br>' : '') + (o.x.g ? '<b>GAP:</b> ' + esc(o.x.g) : '') + '</span></button>';
+  }).join('') + '</div>';
+}
 function vMyWork(I, c) {
   var m = S.month, w = wfOf(I), ed = canEdit(I), mw = myWork(I, m), od = Math.floor((new Date() - deadline()) / 864e5);
   var who = U.part ? U.part + ' · ' + (I.parts.filter(function (p) { return p.key === U.part; })[0] || {}).name : I.label;
@@ -2505,7 +2611,7 @@ function vMyWork(I, c) {
       '<div class="meta-line"><span>ครบกำหนด <b>' + thDate(deadline()) + '</b></span>' + (od > 0 ? '<span class="chip bad">' + ico('clock') + 'เลยกำหนด ' + od + ' วัน</span>' : '<span>อีก <b>' + (-od) + '</b> วัน</span>') + chip(WF[w]) + '</div>' +
       '<div class="bar ' + (mw.ready === mw.subs.length ? 'ok' : '') + '"><span style="width:' + (mw.subs.length ? mw.ready / mw.subs.length * 100 : 0) + '%"></span></div>' +
       '<span class="small muted">พร้อมส่ง <b class="num" style="color:var(--ink)">' + mw.ready + '</b> จาก ' + mw.subs.length + ' ประเด็น</span></div><div class="acts">' + acts + '</div></div>' +
-    '<div class="grid"><div class="panel glass c7"><div class="panel-head"><div><h2>สิ่งที่ต้องทำ</h2><p class="sub">เฉพาะระดับที่รายงานคะแนนไว้ · กดรหัสเพื่อไปแก้ตรงจุด</p></div></div>' +
+    pfPanel(I) + '<div class="grid"><div class="panel glass c7"><div class="panel-head"><div><h2>สิ่งที่ต้องทำ</h2><p class="sub">เฉพาะระดับที่รายงานคะแนนไว้ · กดรหัสเพื่อไปแก้ตรงจุด</p></div></div>' +
         (rows ? '<div class="todo">' + rows + '</div>' : '<div class="empty">' + ico('check') + 'ทุกประเด็นพร้อมส่งแล้ว</div>') + '</div>' +
       '<div class="panel glass c5"><div class="panel-head"><div><h2>ความพร้อมรายหัวข้อ</h2><p class="sub">ประเด็นที่พร้อมส่ง / ทั้งหมด</p></div></div>' + topics + '</div></div>';
 }
@@ -2991,7 +3097,7 @@ function planEditor(I, kind) {
     (c.s.legacy ? '<p class="small warn" style="grid-column:1/-1;margin:0">' + ico('info', 13) + ' ตอนนี้ใช้คะแนนเดิมที่กรอกทั้งประเด็นไว้ (' + fmt(c.s.self) + ') จนกว่าจะกรอกรายข้อย่อย</p>' : '<code class="tg-f">' + esc(c.s.label) + ' = ' + kidsFormula(c.s) + '</code>') + '</div>';
   return '<div class="panel glass pe-panel" id="pe-panel"><div class="panel-head"><div style="min-width:0"><div class="pe-eye"><span class="code">' + esc(c.s.label) + '</span><b>ระดับ ' + c.L.level + '</b>' + (kind === 'gs' ? '<span class="sp-tag own">แผนปรับปรุง GAP</span>' : '<span class="sp-tag form">แผนการดำเนินงาน</span>') + '</div><h3 style="margin:4px 0 0">' + esc(c.s.name) + '</h3></div>' +
       '<div class="toolbar"><button class="btn sm" data-open="' + c.s.uid + '|' + c.L.level + '">' + ico('report', 15) + 'ไปหน้ารายงานผล</button><button class="icon-btn" data-pick="" aria-label="ปิดตัวแก้ไขแผน">' + ico('x') + '</button></div></div>' +
-    tgt + (kind === 'gs' ? gapBox(c.L) + '<label class="label" for="ac">แนวทางปรับปรุง / กิจกรรม</label><textarea id="ac" class="act-box" data-f="action" rows="3" placeholder="แนวทางปรับปรุงตามข้อเสนอแนะข้างต้น หรือที่ส่วนงานกำหนดเอง"' + (ae ? '' : ' disabled') + '>' + esc(c.L.action) + '</textarea>'
+    pfBox(c.s, c.L, kind) + tgt + (kind === 'gs' ? gapBox(c.L) + '<label class="label" for="ac">แนวทางปรับปรุง / กิจกรรม</label><textarea id="ac" class="act-box" data-f="action" rows="3" placeholder="แนวทางปรับปรุงตามข้อเสนอแนะข้างต้น หรือที่ส่วนงานกำหนดเอง"' + (ae ? '' : ' disabled') + '>' + esc(c.L.action) + '</textarea>'
       : '<p class="criteria' + (S.critOpen ? '' : ' clamp') + '" style="margin:0 0 12px">' + (esc(critText(c.L)) || '<span class="muted">ไม่มีข้อความเกณฑ์ในแบบฟอร์ม</span>') + '</p>') +
     spList(c.s, c.L, kind, ed, true) + '</div>';
 }
@@ -3436,6 +3542,13 @@ document.addEventListener('click', function (e) {
   if (d.act === 'theme') { S.theme = applyTheme() ? 'light' : 'dark'; store('theme', S.theme); return render(); }
   if (d.go) { S.view = d.go; S.ind = null; document.body.classList.remove('nav-open'); render(); return window.scrollTo(0, 0); }
   if (d.rv) return openRv(d.rv);
+  if (d.rvmode) { S.rvMode = d.rvmode; return render(); }
+  if (d.prv) { S.prv = d.prv; S.pfl = null; return render(); }
+  if (d.prp) { S.prp = d.prp; S.pfl = null; return render(); }
+  if (d.pff) { S.pff = d.pff; S.pfl = null; return render(); }
+  if (d.pfl) { S.pfl = d.pfl; return render(); }
+  if (d.act === 'pf-send') return pfSend(d.part);
+  if (d.act === 'pf-open') { var po = d.k.lastIndexOf('|'); S.view = 'ind'; S.ind = d.k.split('|')[0]; S.tab = d.kind; S.filter = 'all'; S.pl = { uid: d.k.slice(0, po), lv: d.k.slice(po + 1) }; S.plEnter = true; render(); return window.scrollTo(0, 0); }
   if (FY !== CUR_FY && (d.tri || d.wf || /^(submit|save|ask-return|confirm-return|return-findings|approve-rv|force-approve)$/.test(d.act))) return toast('ปีบัญชี ' + FY + ' ปิดรอบแล้ว แก้ไขไม่ได้', 'lock');
   if (d.act === 'open-closed' || d.act === 'back-current') { setYear(d.act === 'back-current' ? CUR_FY : CLOSED_FY); render(); return window.scrollTo(0, 0); }
   if (d.act === 'prev-year-lv') { var cu = curLv(); setYear(CLOSED_FY); return openUid(cu.s.uid, cu.L.level); }
@@ -3586,6 +3699,11 @@ document.addEventListener('input', function (e) {
   }
   if (d.ev != null) { var c2 = curLv(); c2.L.mr[+d.ev].evidence = t.value; savePatch(c2.s, c2.L); return refreshSteps(); }
   if (d.tnote) { TRI_NOTE[d.tnote] = t.value; return store('trinote' + FY, TRI_NOTE); }
+  if (d.pfb) {
+    var pk = d.pfb.slice(0, -2), fld = d.pfb.slice(-1), cur = Object.assign({ p: '', g: '' }, PFB[pk]); cur[fld] = t.value; cur.at = Date.now();
+    if (!cur.p.trim() && !cur.g.trim()) delete PFB[pk]; else PFB[pk] = cur; store('pfb' + FY, PFB);
+    var ps = $('#pfState'); if (ps) ps.innerHTML = ico('clock', 13) + ' ร่าง · ยังไม่ส่งให้ผู้รับผิดชอบ'; return;
+  }
   if (t.id === 'q') { S.q = t.value; var pos = t.selectionStart; render(); var n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); }
 });
 // Plan cells re-render on change; keep keyboard focus on the cell the user tabbed to
