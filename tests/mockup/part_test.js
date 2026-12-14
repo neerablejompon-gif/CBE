@@ -33,5 +33,11 @@ const p = k => ({ s: 'patch', k, v: { narrative: 'x' } });
   assert.ok(Math.abs(selfOf(2570, P, 'SCM', 'SM', '3.1') - 8 / 3) < 1e-9); assert.strictEqual(selfOf(2570, P, 'SCM', 'SM', '1.1'), 3);
   assert.strictEqual(selfOf(2570, { 'SCM|SM|3.2|3.2.1|self': 2 }, 'SCM', 'SM', '3.2'), undefined); assert.strictEqual(selfOf(2570, { 'SCM|SM|3.2|self': 2.5 }, 'SCM', 'SM', '3.2'), 2.5);
   console.log('✓ summary-sheet score: sub-items weighted when all filled, partial left alone, earlier whole score kept');
+  // plan windows closed for everyone, opened for CM only (cfg "parts")
+  const closed = { patch: {}, wf: {}, wfnote: {}, tri: {}, trinote: {}, unlock: {}, ai: {}, cfg: { plan: { open: false }, gap: { open: false }, parts: { CM: { plan: true, gap: true } } } };
+  const planOp = k => ({ s: 'patch', k, v: { cs: [{ n: 'x', p: [1] }], gs: [{ n: 'g', p: [0, 1] }] } }); // steps the unit added and GAP steps (no form read needed)
+  await check(cm, closed, planOp('SCM|CM|1.1|1'));
+  await assert.rejects(check(sm, closed, planOp('SCM|SM|1.1|1')), e => e.status === 409);
+  console.log('✓ plan entry opened for CM only: CM saves plans and GAP plans, SM still refused');
   console.log('ALL PASS');
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

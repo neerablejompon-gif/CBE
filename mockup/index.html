@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-14.1">
+<meta name="cbe-build" content="2026-12-14.2">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -1373,6 +1373,7 @@ td, th, .trow, .pl td, .doc, .lib-head { border-color: var(--hair-in) !important
 .pf-box b { display: flex; align-items: center; gap: 6px; color: var(--info); } .pf-box p { margin: 6px 0 0; white-space: pre-wrap; font-size: 13.5px; }
 .pf-panel { margin-bottom: 20px; } .pf-item { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; width: 100%; text-align: left; padding: 10px 12px; border: 0; border-top: 1px solid var(--hair); background: none; font: inherit; color: var(--ink); cursor: pointer; white-space: pre-wrap; }
 .pf-item:hover { background: var(--primary-soft); } .pf-item .code { font-weight: 700; color: var(--primary); }
+.cfgp { border-collapse: collapse; } .cfgp th, .cfgp td { padding: 8px 12px; text-align: center; border-bottom: 1px solid var(--hair); } .cfgp td:first-child, .cfgp th:first-child { text-align: left; white-space: nowrap; } .cfgp input { width: 18px; height: 18px; accent-color: var(--ok); }
 </style>
 </head>
 <body>
@@ -1845,10 +1846,13 @@ var WIN_DEF = { plan: ['แผนการดำเนินงาน', 'แผ�
 function win(k) { var c = CFG[k] || {}; return { open: c.open !== false, from: c.from || '', to: c.to || '' }; }
 function isoDay(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function isoTh(v) { var a = v.split('-'); return thDate(new Date(+a[0], +a[1] - 1, +a[2])); }
-function winOpen(k) { var w = win(k), t = isoDay(new Date()); return FY === CUR_FY && w.open && (!w.from || t >= w.from) && (!w.to || t <= w.to); }
+// Per-form exception (cfg key "parts", e.g. { CM: { plan: true, gap: true } }): that form may edit its plans whatever the window says; no LINE notice
+function winPart(k, part) { part = part || (U && U.part); return !!(part && ((CFG.parts || {})[part] || {})[k]); }
+function winOpen(k, part) { var w = win(k), t = isoDay(new Date()); return FY === CUR_FY && (winPart(k, part) || (w.open && (!w.from || t >= w.from) && (!w.to || t <= w.to))); }
 function winText(k) {
   var w = win(k), t = isoDay(new Date());
   if (FY !== CUR_FY) return 'ปีบัญชีนี้ปิดรอบแล้ว';
+  if (winPart(k)) return 'เปิดให้แบบฟอร์ม ' + U.part + ' กรอกได้เป็นกรณีพิเศษ';
   if (!w.open) return 'ปิดรับการแก้ไขแผน';
   if (w.from && t < w.from) return 'เปิดรับ ' + isoTh(w.from) + (w.to ? ' – ' + isoTh(w.to) : '');
   if (w.to && t > w.to) return 'ปิดรับแล้วเมื่อ ' + isoTh(w.to);
@@ -2244,6 +2248,17 @@ function heroArt() {
 }
 
 /* ================= config: plan-entry windows (กปม.) ================= */
+// Open plan entry for chosen forms only (e.g. CM), whatever the windows above say; reporters are not told on LINE
+function partCard() {
+  var dis = FY !== CUR_FY ? ' disabled' : '', P2 = CFG.parts || {}, parts = [];
+  INDS.forEach(function (I) { I.parts.forEach(function (p) { parts.push(p.key); }); });
+  var on = parts.filter(function (k) { return P2[k] && (P2[k].plan || P2[k].gap); });
+  return '<div class="panel glass c12 cfg-card"><div class="panel-head"><div><h2>' + ico('edit', 18) + ' เปิดเฉพาะแบบฟอร์ม (กรณีพิเศษ)</h2><p class="sub">ให้แบบฟอร์มที่เลือกกรอกหรือแก้แผนได้ แม้ช่วงกรอกแผนด้านบนปิดอยู่ · <b>ไม่แจ้งเตือนทาง LINE</b> · แบบฟอร์มอื่นเป็นไปตามช่วงเวลาปกติ</p></div>' +
+      chip(on.length ? { t: 'เปิดอยู่ ' + on.join(', '), c: 'ok', i: 'edit' } : { t: 'ไม่มี', c: 'mute', i: 'lock' }) + '</div>' +
+    '<div class="scroll-x"><table class="cfgp"><thead><tr><th>แบบฟอร์ม</th>' + parts.map(function (k) { return '<th>' + k + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      Object.keys(WIN_DEF).map(function (w) { return '<tr><td>' + WIN_DEF[w][0] + '</td>' + parts.map(function (k) { return '<td><input type="checkbox" data-cfgp="' + k + ':' + w + '" aria-label="เปิด' + WIN_DEF[w][0] + ' ' + k + '"' + ((P2[k] || {})[w] ? ' checked' : '') + dis + '></td>'; }).join('') + '</tr>'; }).join('') +
+    '</tbody></table></div></div>';
+}
 function vConfig() {
   var cards = Object.keys(WIN_DEF).map(function (k) {
     var w = win(k), on = winOpen(k), dis = FY !== CUR_FY ? ' disabled' : '';
@@ -2256,7 +2271,7 @@ function vConfig() {
       '<p class="small muted" style="margin:0">' + ico('info', 13) + ' เว้นวันที่ว่าง = ไม่จำกัดช่วงเวลา · ผลรายเดือนลงได้ตามรอบรายงานเสมอ ไม่ขึ้นกับการตั้งค่านี้</p></div>';
   }).join('');
   return '<section class="view"><div><div class="eyebrow">ระบบ · ปีบัญชี ' + FY + '</div><h1>Config การกรอกแผน</h1><p class="lead">กำหนดการเปิด/ปิด และช่วงเวลาที่ผู้รายงานกรอกหรือแก้ไขแผนรายเดือนได้ การเปลี่ยนแปลงมีผลทันทีกับผู้รายงานทุกตัวชี้วัด และบันทึกใน Audit trail</p></div>' +
-    '<div class="grid">' + cards + '</div></section>';
+    '<div class="grid">' + cards + partCard() + '</div></section>';
 }
 
 function vLogin() {
@@ -3757,6 +3772,13 @@ document.addEventListener('change', function (e) {
   if (d.sp) { var q1 = d.sp.split(':'); return setPlan(curLv(), 'plan', +q1[0], +q1[1], t.value); }
   if (d.spl) { var q2 = d.spl.split(':'); return setPlan(lvOf(d.uid, d.lv), 'plan', +q2[0], +q2[1], t.value); }
   if (d.gpl) { var q4 = d.gpl.split(':'); return setPlan(lvOf(d.uid, d.lv), 'gap', +q4[0], +q4[1], t.value); }
+  if (d.cfgp) {
+    if (!isAudit() || FY !== CUR_FY) return render();
+    var q4 = d.cfgp.split(':'), P2 = CFG.parts = Object.assign({}, CFG.parts); P2[q4[0]] = Object.assign({}, P2[q4[0]]); P2[q4[0]][q4[1]] = t.checked;
+    if (!P2[q4[0]].plan && !P2[q4[0]].gap) delete P2[q4[0]];
+    store('cfg' + FY, CFG); logIt((t.checked ? 'เปิด' : 'ปิด') + 'การกรอก' + WIN_DEF[q4[1]][0] + ' เฉพาะแบบฟอร์ม ' + q4[0] + ' (กรณีพิเศษ)');
+    toast((t.checked ? 'เปิด' : 'ปิด') + WIN_DEF[q4[1]][0] + ' ให้ ' + q4[0] + ' แล้ว · ไม่แจ้งเตือน LINE', t.checked ? 'check' : 'lock'); return render();
+  }
   if (d.cfg) {
     if (!isAudit() || FY !== CUR_FY) return render();
     var q3 = d.cfg.split(':'), w = CFG[q3[0]] = win(q3[0]);

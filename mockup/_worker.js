@@ -483,7 +483,8 @@ const wfOf = (st, ind, part) => st.wf[wfKeyOf(ind, part)] || st.wf[ind] || 'draf
 const wfInd = (st, ind) => { const a = (IND_PARTS[ind] || [ind]).map(p => wfOf(st, ind, p)); return a.every(x => x === 'approved') ? 'approved' : a.includes('submitted') ? 'submitted' : a.includes('returned') ? 'returned' : 'draft'; };
 const editable = (st, u) => ['draft', 'returned'].includes(wfOf(st, u.ind, u.part));
 // Plan-entry windows (store cfg, set by กปม.): missing = open; dates are Bangkok calendar days YYYY-MM-DD
-const planClosed = (st, k) => { const c = st.cfg[k] || {}, d = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); return c.open === false || (c.from && d < c.from) || (c.to && d > c.to); };
+// cfg "parts" opens plan entry for chosen forms only (e.g. { CM: { plan: true, gap: true } }); onCfgChange ignores it, so no LINE notice
+const planClosed = (st, k, part) => { if (part && ((st.cfg.parts || {})[part] || {})[k]) return false; const c = st.cfg[k] || {}, d = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); return c.open === false || (c.from && d < c.from) || (c.to && d > c.to); };
 const same12 = (a, b) => { for (let i = 0; i < 12; i++) if ((+(a || [])[i] || 0) !== (+(b || [])[i] || 0)) return false; return true; };
 async function check(env, fy, u, st, op) {
   if (!STORES.includes(op.s) || typeof op.k !== 'string' || !op.k || op.k.length > 200) fail(400, 'คำขอไม่ถูกต้อง');
@@ -505,15 +506,15 @@ async function check(env, fy, u, st, op) {
       ['cs', 'gs'].forEach(f => { if (Array.isArray(op.v[f])) for (let i = 0; i < from; i++) if (tot(op.v[f], i) !== tot(was[f], i)) fail(409, `ผลเดือน ${MONTHS[i]} ปิดรอบแล้ว ขอให้ กปม. ปลดล็อกเพื่อแก้ย้อนหลัง`); });
     }
     const prev = st.patch[op.k] || {};
-    if (op.v && Array.isArray(op.v.plan) && planClosed(st, 'plan')) {
+    if (op.v && Array.isArray(op.v.plan) && planClosed(st, 'plan', op.k.split('|')[1])) {
       const old = prev.plan || ((await findLevel(env, fy, op.k)).L || { steps: [] }).steps.map(x => x.plan);
       if (op.v.plan.some((a, si) => !same12(a, old[si]))) fail(409, 'ปิดรับการแก้ไขแผนการดำเนินงานแล้ว');
     }
-    if (op.v && Array.isArray(op.v.gapPlan) && planClosed(st, 'gap') && !same12(op.v.gapPlan, prev.gapPlan)) fail(409, 'ปิดรับการแก้ไขแผนปรับปรุง GAP แล้ว');
+    if (op.v && Array.isArray(op.v.gapPlan) && planClosed(st, 'gap', op.k.split('|')[1]) && !same12(op.v.gapPlan, prev.gapPlan)) fail(409, 'ปิดรับการแก้ไขแผนปรับปรุง GAP แล้ว');
     // sub-plans: steps the unit added (cs) and GAP steps (gs) keep their monthly plans while the window is closed; results stay open
     const plans = a => JSON.stringify((a || []).map(x => (x.p || []).slice(0, 12).map(v => +v || 0)));
-    if (op.v && Array.isArray(op.v.cs) && planClosed(st, 'plan') && plans(op.v.cs) !== plans(prev.cs)) fail(409, 'ปิดรับการแก้ไขแผนการดำเนินงานแล้ว');
-    if (op.v && Array.isArray(op.v.gs) && planClosed(st, 'gap') && plans(op.v.gs) !== plans(prev.gs || (Array.isArray(prev.gapPlan) && prev.gapPlan.some(Number) ? [{ p: prev.gapPlan }] : []))) fail(409, 'ปิดรับการแก้ไขแผนปรับปรุง GAP แล้ว');
+    if (op.v && Array.isArray(op.v.cs) && planClosed(st, 'plan', op.k.split('|')[1]) && plans(op.v.cs) !== plans(prev.cs)) fail(409, 'ปิดรับการแก้ไขแผนการดำเนินงานแล้ว');
+    if (op.v && Array.isArray(op.v.gs) && planClosed(st, 'gap', op.k.split('|')[1]) && plans(op.v.gs) !== plans(prev.gs || (Array.isArray(prev.gapPlan) && prev.gapPlan.some(Number) ? [{ p: prev.gapPlan }] : []))) fail(409, 'ปิดรับการแก้ไขแผนปรับปรุง GAP แล้ว');
   } else if (op.s === 'ai') {
     fail(403, 'ผล AI บันทึกโดยระบบเท่านั้น');
   } else if (audit && (op.s === 'wf' ? isSelf(u, op.k.split('|')[0]) : op.s === 'wfnote' ? isSelf(u, op.k.split(':')[0].split('|')[0]) : op.s === 'tri' || op.s === 'trinote' ? isSelf(u, op.k.split('|')[1]) : op.s === 'pfb' || op.s === 'pfsent' ? isSelf(u, op.k.split('|')[0]) : op.s === 'unlock' ? isSelf(u, op.k.split('|')[0]) : false)) {
