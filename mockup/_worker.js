@@ -34,7 +34,7 @@ const FILE_TYPES = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg'
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
 const INLINE = ['pdf', 'png', 'jpg', 'jpeg'];
-const MAX_FILE = 10 * 1024 * 1024, TTL = 60e3;
+const MAX_FILE = 10 * 1024 * 1024, TTL = 60e3, FORM_TTL = 10 * 60e3;
 const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets/', DRIVE = 'https://www.googleapis.com/drive/v3/files/';
 
 export default {
@@ -43,7 +43,11 @@ export default {
     try {
       if (path.startsWith('/tools/') || path.startsWith('/.test/')) return new Response('Not found', { status: 404 });
       if (path === `/data-${fy}.js`) {
-        try { return js(await boot(req, env, fy)); } catch (e) {
+        try { const t0 = Date.now(), g0 = STATS.google, w0 = STATS.ms429, body = await boot(req, env, fy), ms = Date.now() - t0;
+          // Server-Timing shows in the browser's DevTools (Network → data-xxxx.js → Timing); slow boots are logged for Cloudflare's log stream
+          if (ms > 3000) console.warn('slow boot', JSON.stringify({ ms, google: STATS.google - g0, wait429: Math.round(STATS.ms429 - w0) }));
+          const r = js(body); r.headers.set('server-timing', `boot;dur=${ms}, google;desc="calls ${STATS.google - g0}";dur=0, quota;desc="429 wait";dur=${Math.round(STATS.ms429 - w0)}`); return r;
+        } catch (e) {
           if (!e.status) { console.error('boot', e.stack || e); return js('window.CBE_API=' + JSON.stringify({ error: 'ระบบโหลดข้อมูลไม่สำเร็จชั่วคราว กรุณาลองใหม่', retry: true }) + ';'); } // never a silent drop back to the sign-in page
           return js('window.CBE_API=' + JSON.stringify(e.status === 401 ? { login: true, error: '' } : { error: e.message }) + ';');
         }
@@ -86,13 +90,15 @@ const b64url = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/
 const unb64url = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 const RS256 = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
 const memo = {}; // per-isolate cache; every isolate refreshes on its own
+// Concurrent misses share one fetch (several users signing in together used to read the same sheet several times)
 async function cached(key, ttl, fn) {
   const m = memo[key];
   if (m && Date.now() - m.at < ttl) return m.v;
-  const v = await fn();
-  memo[key] = { at: Date.now(), v };
-  return v;
+  if (INFLIGHT[key]) return INFLIGHT[key];
+  INFLIGHT[key] = (async () => { try { const v = await fn(); memo[key] = { at: Date.now(), v }; return v; } finally { delete INFLIGHT[key]; } })();
+  return INFLIGHT[key];
 }
+const INFLIGHT = {}, STATS = { google: 0, wait429: 0, ms429: 0 };
 // Bangkok time: month index in the fiscal year (ต.ค. = 0) and the log timestamp
 function bkk() { return new Date(Date.now() + 7 * 3600e3); }
 const fyMonth = d => (d.getUTCMonth() + 3) % 12;
@@ -189,8 +195,11 @@ async function g(env, url, { json: body, headers, drive, ...init } = {}) {
     r = await fetch(url, { ...init, body: body ? JSON.stringify(body) : init.body,
       headers: { authorization: 'Bearer ' + await (drive ? driveToken(env) : gToken(env)), ...(body ? { 'content-type': 'application/json' } : {}), ...headers } });
     // 429 = the service account's per-minute Sheets quota (shared by every user): wait longer than for a 5xx blip
+    STATS.google++;
     if (r.ok || n >= (r.status === 429 ? 4 : 2) || ![429, 500, 502, 503].includes(r.status)) break;
-    await new Promise(z => setTimeout(z, (r.status === 429 ? 1500 * 2 ** n : 500 * (n + 1)) + Math.random() * 600));
+    const wait = (r.status === 429 ? 1500 * 2 ** n : 500 * (n + 1)) + Math.random() * 600;
+    if (r.status === 429) { STATS.wait429++; STATS.ms429 += wait; console.warn('google 429, retry in', Math.round(wait), 'ms', url.split('?')[0]); }
+    await new Promise(z => setTimeout(z, wait));
   }
   if (!r.ok) throw Object.assign(new Error('Google ' + r.status + ' ' + url.split('?')[0] + ': ' + (await r.text()).slice(0, 300)), { google: r.status });
   return r;
@@ -385,7 +394,16 @@ function parseForm(sum, rows) {
 async function form(env, fy, code) {
   const f = (await system(env)).forms.find(x => x.fy === fy && x.code === code);
   if (!f) return null;
-  return cached('form:' + f.id, TTL, async () => ({ id: f.id, data: parseForm(...await getRanges(env, f.id, [SUM_TAB + '!A1:D400', FORM_TAB + '!A1:AA2000'])) }));
+  // The form sheet holds criteria and the base plan; every edit made in the system lives in the state sheet and is
+  // applied on top, so a form read can be reused for FORM_TTL. The edge cache shares it across isolates in a data centre.
+  return cached('form:' + f.id, FORM_TTL, async () => {
+    const edge = typeof caches !== 'undefined' && caches.default, key = new Request('https://cbe-form.internal/' + f.id + '/' + Math.floor(Date.now() / FORM_TTL));
+    const hit = edge && await edge.match(key).catch(() => null);
+    if (hit) return { id: f.id, data: await hit.json() };
+    const data = parseForm(...await getRanges(env, f.id, [SUM_TAB + '!A1:D400', FORM_TAB + '!A1:AA2000']));
+    if (edge) await edge.put(key, new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=' + FORM_TTL / 1000 } })).catch(e => console.error('edge cache', e));
+    return { id: f.id, data };
+  });
 }
 const hideRows = (k, v) => k === 'row' || k === 'mrRows' || k === 'sumRow' || k === 'hRow' ? undefined : v;
 async function findLevel(env, fy, lvKey) {
@@ -465,7 +483,8 @@ const wfOf = (st, ind, part) => st.wf[wfKeyOf(ind, part)] || st.wf[ind] || 'draf
 const wfInd = (st, ind) => { const a = (IND_PARTS[ind] || [ind]).map(p => wfOf(st, ind, p)); return a.every(x => x === 'approved') ? 'approved' : a.includes('submitted') ? 'submitted' : a.includes('returned') ? 'returned' : 'draft'; };
 const editable = (st, u) => ['draft', 'returned'].includes(wfOf(st, u.ind, u.part));
 // Plan-entry windows (store cfg, set by กปม.): missing = open; dates are Bangkok calendar days YYYY-MM-DD
-const planClosed = (st, k) => { const c = st.cfg[k] || {}, d = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); return c.open === false || (c.from && d < c.from) || (c.to && d > c.to); };
+// cfg "parts" opens plan entry for chosen forms only (e.g. { CM: { plan: true, gap: true } }); onCfgChange ignores it, so no LINE notice
+const planClosed = (st, k, part) => { if (part && ((st.cfg.parts || {})[part] || {})[k]) return false; const c = st.cfg[k] || {}, d = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); return c.open === false || (c.from && d < c.from) || (c.to && d > c.to); };
 const same12 = (a, b) => { for (let i = 0; i < 12; i++) if ((+(a || [])[i] || 0) !== (+(b || [])[i] || 0)) return false; return true; };
 async function check(env, fy, u, st, op) {
   if (!STORES.includes(op.s) || typeof op.k !== 'string' || !op.k || op.k.length > 200) fail(400, 'คำขอไม่ถูกต้อง');
@@ -487,15 +506,15 @@ async function check(env, fy, u, st, op) {
       ['cs', 'gs'].forEach(f => { if (Array.isArray(op.v[f])) for (let i = 0; i < from; i++) if (tot(op.v[f], i) !== tot(was[f], i)) fail(409, `ผลเดือน ${MONTHS[i]} ปิดรอบแล้ว ขอให้ กปม. ปลดล็อกเพื่อแก้ย้อนหลัง`); });
     }
     const prev = st.patch[op.k] || {};
-    if (op.v && Array.isArray(op.v.plan) && planClosed(st, 'plan')) {
+    if (op.v && Array.isArray(op.v.plan) && planClosed(st, 'plan', op.k.split('|')[1])) {
       const old = prev.plan || ((await findLevel(env, fy, op.k)).L || { steps: [] }).steps.map(x => x.plan);
       if (op.v.plan.some((a, si) => !same12(a, old[si]))) fail(409, 'ปิดรับการแก้ไขแผนการดำเนินงานแล้ว');
     }
-    if (op.v && Array.isArray(op.v.gapPlan) && planClosed(st, 'gap') && !same12(op.v.gapPlan, prev.gapPlan)) fail(409, 'ปิดรับการแก้ไขแผนปรับปรุง GAP แล้ว');
+    if (op.v && Array.isArray(op.v.gapPlan) && planClosed(st, 'gap', op.k.split('|')[1]) && !same12(op.v.gapPlan, prev.gapPlan)) fail(409, 'ปิดรับการแก้ไขแผนปรับปรุง GAP แล้ว');
     // sub-plans: steps the unit added (cs) and GAP steps (gs) keep their monthly plans while the window is closed; results stay open
     const plans = a => JSON.stringify((a || []).map(x => (x.p || []).slice(0, 12).map(v => +v || 0)));
-    if (op.v && Array.isArray(op.v.cs) && planClosed(st, 'plan') && plans(op.v.cs) !== plans(prev.cs)) fail(409, 'ปิดรับการแก้ไขแผนการดำเนินงานแล้ว');
-    if (op.v && Array.isArray(op.v.gs) && planClosed(st, 'gap') && plans(op.v.gs) !== plans(prev.gs || (Array.isArray(prev.gapPlan) && prev.gapPlan.some(Number) ? [{ p: prev.gapPlan }] : []))) fail(409, 'ปิดรับการแก้ไขแผนปรับปรุง GAP แล้ว');
+    if (op.v && Array.isArray(op.v.cs) && planClosed(st, 'plan', op.k.split('|')[1]) && plans(op.v.cs) !== plans(prev.cs)) fail(409, 'ปิดรับการแก้ไขแผนการดำเนินงานแล้ว');
+    if (op.v && Array.isArray(op.v.gs) && planClosed(st, 'gap', op.k.split('|')[1]) && plans(op.v.gs) !== plans(prev.gs || (Array.isArray(prev.gapPlan) && prev.gapPlan.some(Number) ? [{ p: prev.gapPlan }] : []))) fail(409, 'ปิดรับการแก้ไขแผนปรับปรุง GAP แล้ว');
   } else if (op.s === 'ai') {
     fail(403, 'ผล AI บันทึกโดยระบบเท่านั้น');
   } else if (audit && (op.s === 'wf' ? isSelf(u, op.k.split('|')[0]) : op.s === 'wfnote' ? isSelf(u, op.k.split(':')[0].split('|')[0]) : op.s === 'tri' || op.s === 'trinote' ? isSelf(u, op.k.split('|')[1]) : op.s === 'pfb' || op.s === 'pfsent' ? isSelf(u, op.k.split('|')[0]) : op.s === 'unlock' ? isSelf(u, op.k.split('|')[0]) : false)) {
