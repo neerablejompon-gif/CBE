@@ -46,7 +46,7 @@ export default {
         try { const t0 = Date.now(), g0 = STATS.google, w0 = STATS.ms429, body = await boot(req, env, fy), ms = Date.now() - t0;
           // Server-Timing shows in the browser's DevTools (Network → data-xxxx.js → Timing); slow boots are logged for Cloudflare's log stream
           if (ms > 3000) console.warn('slow boot', JSON.stringify({ ms, google: STATS.google - g0, wait429: Math.round(STATS.ms429 - w0) }));
-          const r = js(body); r.headers.set('server-timing', `boot;dur=${ms}, google;desc="calls ${STATS.google - g0}";dur=0, quota;desc="429 wait";dur=${Math.round(STATS.ms429 - w0)}`); return r;
+          return new Response(body, { headers: { 'content-type': 'text/javascript; charset=utf-8', ...noStore, 'server-timing': `boot;dur=${ms}, google;desc="calls ${STATS.google - g0}", quota;desc="429 wait";dur=${Math.round(STATS.ms429 - w0)}` } });
         } catch (e) {
           if (!e.status) { console.error('boot', e.stack || e); return js('window.CBE_API=' + JSON.stringify({ error: 'ระบบโหลดข้อมูลไม่สำเร็จชั่วคราว กรุณาลองใหม่', retry: true }) + ';'); } // never a silent drop back to the sign-in page
           return js('window.CBE_API=' + JSON.stringify(e.status === 401 ? { login: true, error: '' } : { error: e.message }) + ';');
@@ -90,15 +90,15 @@ const b64url = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/
 const unb64url = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 const RS256 = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
 const memo = {}; // per-isolate cache; every isolate refreshes on its own
-// Concurrent misses share one fetch (several users signing in together used to read the same sheet several times)
+// No sharing of in-flight fetches between requests: on Cloudflare a request may not await I/O started by another request
 async function cached(key, ttl, fn) {
   const m = memo[key];
   if (m && Date.now() - m.at < ttl) return m.v;
-  if (INFLIGHT[key]) return INFLIGHT[key];
-  INFLIGHT[key] = (async () => { try { const v = await fn(); memo[key] = { at: Date.now(), v }; return v; } finally { delete INFLIGHT[key]; } })();
-  return INFLIGHT[key];
+  const v = await fn();
+  memo[key] = { at: Date.now(), v };
+  return v;
 }
-const INFLIGHT = {}, STATS = { google: 0, wait429: 0, ms429: 0 };
+const STATS = { google: 0, wait429: 0, ms429: 0 };
 // Bangkok time: month index in the fiscal year (ต.ค. = 0) and the log timestamp
 function bkk() { return new Date(Date.now() + 7 * 3600e3); }
 const fyMonth = d => (d.getUTCMonth() + 3) % 12;
@@ -395,15 +395,8 @@ async function form(env, fy, code) {
   const f = (await system(env)).forms.find(x => x.fy === fy && x.code === code);
   if (!f) return null;
   // The form sheet holds criteria and the base plan; every edit made in the system lives in the state sheet and is
-  // applied on top, so a form read can be reused for FORM_TTL. The edge cache shares it across isolates in a data centre.
-  return cached('form:' + f.id, FORM_TTL, async () => {
-    const edge = typeof caches !== 'undefined' && caches.default, key = new Request('https://cbe-form.internal/' + f.id + '/' + Math.floor(Date.now() / FORM_TTL));
-    const hit = edge && await edge.match(key).catch(() => null);
-    if (hit) return { id: f.id, data: await hit.json() };
-    const data = parseForm(...await getRanges(env, f.id, [SUM_TAB + '!A1:D400', FORM_TAB + '!A1:AA2000']));
-    if (edge) await edge.put(key, new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=' + FORM_TTL / 1000 } })).catch(e => console.error('edge cache', e));
-    return { id: f.id, data };
-  });
+  // applied on top, so a form read can be reused for FORM_TTL
+  return cached('form:' + f.id, FORM_TTL, async () => ({ id: f.id, data: parseForm(...await getRanges(env, f.id, [SUM_TAB + '!A1:D400', FORM_TAB + '!A1:AA2000'])) }));
 }
 const hideRows = (k, v) => k === 'row' || k === 'mrRows' || k === 'sumRow' || k === 'hRow' ? undefined : v;
 async function findLevel(env, fy, lvKey) {
