@@ -62,6 +62,7 @@ export default {
       if (path === '/api/guide' && req.method === 'GET') return json(await guide(req, env));
       if (path === '/api/ai/write' && req.method === 'POST') return json(await aiWrite(req, env, fy));
       if (path === '/api/ai/check' && req.method === 'POST') return json(await aiCheck(req, env, fy, ctx));
+      if (path === '/api/ai/plan' && req.method === 'POST') return json(await aiPlan(req, env, fy, ctx));
       if (path === '/api/line/webhook' && req.method === 'POST') return await lineWebhook(req, env, fy);
       // config check for setup: booleans only, never values
       if (path === '/api/line/webhook' && req.method === 'GET') return json({ secret: !!env.LINE_CHANNEL_SECRET, token: !!env.LINE_CHANNEL_TOKEN, addUrl: !!env.LINE_ADD_URL, cronKey: !!env.CRON_KEY });
@@ -707,6 +708,70 @@ async function aiCheck(req, env, fy, ctx) {
   if (ops.length) await writeState(env, fy, at, ops, u);
   if (before < limit * 0.8 && used >= limit * 0.8) { const p = aiAlert(env, used, limit).catch(e => console.error('ai alert', e.stack || e)); if (ctx && ctx.waitUntil) ctx.waitUntil(p); else await p; }
   return { results, used, limit, quota, model, day };
+}
+/* ---------- AI plan review for กปม.: reads one level's action plan and GAP plan, drafts feedback; กปม. edits and sends ----------
+   Result in store ai under "P|" + level key (hidden from reporters like every ai entry); same daily Neuron quota as aiCheck */
+const AI_PTYPES = ['coverage', 'timing', 'gap', 'measure'];
+const planSteps = a => (Array.isArray(a) ? a : []).slice(0, 12).map(x => ({ n: cut(x && x.n, 200), u: cut(x && x.u, 40), t: +(x && x.t) || 0, mo: x && x.mo === 'pct' ? 'pct' : '', p: Array.from({ length: 12 }, (_, i) => +((x && x.p) || [])[i] || 0) }));
+function planItem(raw) { const x = raw || {}; return { k: str(x.k), label: cut(x.label, 80), crit: cut(x.crit, 3000), gap: cut(x.gap, 1200), action: cut(x.action, 1200), steps: planSteps(x.steps), gsteps: planSteps(x.gsteps) }; }
+// Same on the page (planAiSig): the level is re-checked only when what the AI reads has changed
+function planSig(x) {
+  const st = a => a.map(y => [y.n, y.u, y.t, y.mo, y.p.join(',')].join('~')).join('^');
+  const t = [x.crit, x.gap, x.action, st(x.steps), st(x.gsteps)].join('\u0001');
+  let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36) + '.' + t.length;
+}
+function planPrompt(x) {
+  const M = MONTHS, show = (a, none) => a.length ? a.map((y, i) => `${i + 1}. ${y.n || '(ไม่ระบุชื่อ)'} · หน่วย ${y.mo ? '%' : y.u || '-'} · เป้าทั้งปี ${y.mo ? 100 : y.t || y.p.reduce((s, v) => s + v, 0)} · แผน: ` + (y.p.map((v, j) => v ? M[j] + ' ' + v : '').filter(Boolean).join(', ') || 'ยังไม่ลงเดือน')).join('\n') : none;
+  return [
+    { role: 'system', content: 'คุณเป็นผู้ช่วยตรวจแผนการดำเนินงานของกองประเมินผล (กปม.) การยางแห่งประเทศไทย ตามเกณฑ์ SE-AM ปีบัญชีเริ่ม ต.ค. สิ้นสุด ก.ย. ' +
+      'ชี้เฉพาะจุดที่เห็นได้จากข้อความที่ให้มา ห้ามเดาหรือแต่งข้อเท็จจริง ใช้ภาษาไทยแบบราชการ สุภาพ กระชับ ตอบเป็น JSON เท่านั้น' },
+    { role: 'user', content: `ประเด็น ${x.label}\n\n[ค่าเกณฑ์]\n${x.crit || '(ไม่มี)'}\n\n[แผนการดำเนินงาน]\n${show(x.steps, '(ยังไม่มีแผน)')}\n\n` +
+      `[ข้อเสนอแนะ สคร. (GAP)]\n${x.gap || '(ไม่มี)'}\n\n[แนวทางปรับปรุงที่ส่วนงานกำหนด]\n${x.action || '(ไม่มี)'}\n\n[แผนปรับปรุง GAP]\n${show(x.gsteps, '(ไม่มี)')}\n\n` +
+      'ตรวจ 4 เรื่อง:\n' +
+      'coverage = ขั้นตอนในแผนไม่ครอบคลุมองค์ประกอบของค่าเกณฑ์ (ระบุองค์ประกอบที่ขาด)\n' +
+      'timing = ลำดับหรือช่วงเวลาไม่สมเหตุสมผล เช่น ขั้นตอนที่ต้องทำก่อนอยู่หลัง หรือกระจุกปลายปี\n' +
+      'gap = มี GAP แต่แนวทางหรือแผนปรับปรุงไม่ตอบ GAP (ข้ามถ้าไม่มี GAP)\n' +
+      'measure = หน่วยนับหรือเป้าหมายวัดผลไม่ได้หรือไม่สะท้อนผลลัพธ์\n' +
+      'ตอบ JSON รูปแบบนี้เท่านั้น ไม่เกิน 4 ข้อค้นพบ ถ้าแผนเหมาะสมแล้วให้ findings เป็น []:\n' +
+      '{"findings":[{"type":"coverage|timing|gap|measure","severity":"warning|info","title":"หัวข้อสั้นไม่เกิน 60 ตัวอักษร","detail":"เหตุผล อ้างข้อความจากค่าเกณฑ์หรือแผน"}],' +
+      '"feedback_plan":"ร่างข้อเสนอแนะต่อแผนการดำเนินงานถึงผู้รายงาน 1-3 ประโยค หรือ \\"\\" ถ้าไม่มี","feedback_gap":"ร่างข้อเสนอแนะต่อแผนปรับปรุง GAP 1-3 ประโยค หรือ \\"\\" ถ้าไม่มี GAP หรือไม่มีประเด็น"}' }
+  ];
+}
+function planParse(text) {
+  const t = String(text || ''), a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a < 0 || b <= a) return null;
+  let o; try { o = JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
+  const items = (Array.isArray(o.findings) ? o.findings : []).filter(f => f && AI_PTYPES.includes(f.type) && str(f.title)).slice(0, 4)
+    .map(f => ({ type: f.type, sev: f.severity === 'info' ? 'info' : 'warning', title: cut(f.title, 120), detail: cut(f.detail, 600) }));
+  return { items, fp: cut(o.feedback_plan, 600), fg: cut(o.feedback_gap, 600) };
+}
+async function aiPlan(req, env, fy, ctx) {
+  sameOrigin(req);
+  const u = await me(req, env), body = await req.json().catch(() => ({}));
+  if (u.role !== 'audit') fail(403, 'เฉพาะ กปม.');
+  if (!env.AI) fail(501, 'ยังไม่ได้เปิด Workers AI (เพิ่ม binding ชื่อ AI ในการตั้งค่า Pages)');
+  if (+body.fy !== fy) fail(409, 'ตรวจได้เฉพาะปีบัญชีปัจจุบัน');
+  const x = planItem(body.item);
+  if (!AI_KEY.test(x.k)) fail(400, 'คำขอไม่ถูกต้อง');
+  if (isSelf(u, x.k.split('|')[0])) fail(403, SELF_MSG);
+  const model = env.AI_MODEL || AI_DEFAULT, limit = +env.AI_DAILY_NEURONS || 8000, day = new Date().toISOString().slice(0, 10), ukey = 'usage|' + day, key = 'P|' + x.k;
+  const { st, at } = await loadState(env, fy), sig = planSig(x), old = st.ai[key], before = (st.ai[ukey] || {}).n || 0;
+  if (old && old.sig === sig && !old.err && !body.force) return { result: old, used: before, limit, day, cached: true };
+  if (before >= limit) return { result: null, used: before, limit, day, quota: true };
+  let rec, used = before;
+  try {
+    const out = await aiCall(env, model, planPrompt(x), 1200), parsed = planParse(out.text);
+    used += aiNeurons(model, out.usage, x);
+    rec = parsed ? { sig, at: stamp(), model, ...parsed } : { sig, at: stamp(), model, items: [], fp: '', fg: '', err: 'AI ตอบในรูปแบบที่อ่านไม่ได้' };
+  } catch (e) {
+    console.error('ai plan', e.stack || e);
+    if (/limit|quota|neuron|429|capacity/i.test(String(e.message))) return { result: null, used, limit, day, quota: true };
+    rec = { sig, at: stamp(), model, items: [], fp: '', fg: '', err: 'เรียก AI ไม่สำเร็จ' };
+  }
+  await writeState(env, fy, at, [{ s: 'ai', k: key, v: rec }].concat(used !== before ? [{ s: 'ai', k: ukey, v: { n: used, limit } }] : []), u);
+  if (before < limit * 0.8 && used >= limit * 0.8) { const p = aiAlert(env, used, limit).catch(e => console.error('ai alert', e.stack || e)); if (ctx && ctx.waitUntil) ctx.waitUntil(p); else await p; }
+  return { result: rec, used, limit, day };
 }
 /* ---------- last year's results as a writing guide (read-only, from the consolidated 2569 report) ---------- */
 const GUIDE_DEFAULT = '1k5D_YOgOx-e8f6QYOzUvJYsVSTRkY9388fyeI_PqrXs', GUIDE_FY = 2569;

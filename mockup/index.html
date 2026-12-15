@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-14.2">
+<meta name="cbe-build" content="2026-12-15.1">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -1374,6 +1374,10 @@ td, th, .trow, .pl td, .doc, .lib-head { border-color: var(--hair-in) !important
 .pf-panel { margin-bottom: 20px; } .pf-item { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; width: 100%; text-align: left; padding: 10px 12px; border: 0; border-top: 1px solid var(--hair); background: none; font: inherit; color: var(--ink); cursor: pointer; white-space: pre-wrap; }
 .pf-item:hover { background: var(--primary-soft); } .pf-item .code { font-weight: 700; color: var(--primary); }
 .cfgp { border-collapse: collapse; } .cfgp th, .cfgp td { padding: 8px 12px; text-align: center; border-bottom: 1px solid var(--hair); } .cfgp td:first-child, .cfgp th:first-child { text-align: left; white-space: nowrap; } .cfgp input { width: 18px; height: 18px; accent-color: var(--ok); }
+.pai { border: 1px solid color-mix(in srgb, var(--primary) 25%, transparent); border-radius: 14px; padding: 12px 14px; background: var(--primary-soft); display: flex; flex-direction: column; gap: 6px; }
+.pai-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .pai-h h4 { margin: 0; display: flex; gap: 6px; align-items: center; }
+.pai-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; } .pai-list li { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; font-size: 13.5px; }
+.pai-draft { margin-top: 4px; padding: 10px 12px; border-radius: 10px; background: var(--glass-solid); border: 1px dashed var(--hair); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; } .pai-draft p { margin: 0; font-size: 13.5px; white-space: pre-wrap; }
 </style>
 </head>
 <body>
@@ -2493,7 +2497,7 @@ function vPlanReview() {
       '<div class="dsec"><h4>ค่าเกณฑ์</h4><p class="criteria clamp" style="font-size:13.5px">' + (esc(critText(L)) || '<span class="muted">–</span>') + '</p></div>' +
       '<div class="dsec"><h4>' + ico('calendar', 15) + ' แผนการดำเนินงาน</h4>' + pfSteps(L.steps, false) + '</div>' +
       '<div class="dsec"><h4>' + ico('trend', 15) + ' แผนปรับปรุง GAP</h4>' + (gapApplies(L) ? (L.gap ? '<p class="small" style="margin:0 0 6px"><b>GAP:</b> ' + esc(L.gap) + '</p>' : '') + ((L.action || '').trim() ? '<p class="small" style="margin:0 0 6px"><b>แนวทาง:</b> ' + esc(L.action) + '</p>' : '') + pfSteps(L.gsteps || [], true) : '<p class="small muted" style="margin:0">ระดับนี้ไม่มี GAP</p>') + '</div>' +
-      (self ? '<p class="small warn" style="margin:0">' + ico('lock', 13) + ' ' + SELF_MSG + '</p>' : '') +
+      (self ? '<p class="small warn" style="margin:0">' + ico('lock', 13) + ' ' + SELF_MSG + '</p>' : planAiBox(x, self)) +
       '<div class="dsec"><label class="label" for="pfp">ข้อเสนอแนะต่อแผนการดำเนินงาน</label><textarea id="pfp" rows="3" data-pfb="' + esc(x.k) + '|p" placeholder="เช่น ควรกระจายกิจกรรมให้เริ่มตั้งแต่ไตรมาส 1"' + dis + '>' + esc(fb.p || '') + '</textarea>' +
         (gapApplies(L) ? '<label class="label" for="pfg" style="margin-top:8px">ข้อเสนอแนะต่อแผนปรับปรุง GAP</label><textarea id="pfg" rows="3" data-pfb="' + esc(x.k) + '|g" placeholder="เช่น แนวทางยังไม่ตอบข้อเสนอแนะของ สคร. เรื่อง…"' + dis + '>' + esc(fb.g || '') + '</textarea>' : '') +
         '<p class="small muted" id="pfState" style="margin:6px 0 0">' + (x.fb ? (isSent ? ico('check', 13) + ' ส่งให้ผู้รับผิดชอบแล้ว · แก้ไขแล้วต้องกดส่งอีกครั้ง' : ico('clock', 13) + ' ร่าง · ยังไม่ส่งให้ผู้รับผิดชอบ') : 'บันทึกอัตโนมัติขณะพิมพ์ · ผู้รับผิดชอบเห็นเมื่อกด "ส่งข้อเสนอแนะ"') + '</p></div>' +
@@ -2508,6 +2512,50 @@ function vPlanReview() {
     '<div class="rv3"><nav class="pane glass" aria-label="ตัวชี้วัด"><div class="pane-h"><b class="small muted">ตัวชี้วัด</b></div><div class="pane-b qlist">' + queue + '</div></nav>' +
       '<div class="pane glass"><div class="pane-h" style="display:flex;flex-direction:column;gap:8px"><b>' + I.no + ' · ' + esc(I.label) + '</b><div style="display:flex;gap:8px;flex-wrap:wrap">' + partSeg + fseg + '</div></div><div class="pane-b pf-list" role="listbox" aria-label="ระดับ">' + list + '</div></div>' +
       '<div class="pane glass"><div class="pane-b" style="padding:18px 20px">' + detail + '</div></div></div>' + decide + '</section>';
+}
+/* AI plan review: one level at a time, kept in AI_RES["P|" + level key]; กปม. copies a draft into the feedback and edits it */
+var PAI_T = { coverage: 'ขั้นตอนไม่ครอบคลุมค่าเกณฑ์', timing: 'ลำดับ/ช่วงเวลา', gap: 'ไม่ตอบ GAP', measure: 'หน่วยนับ/เป้าหมาย' };
+function planAiItem(s, L) {
+  var st = function (a) { return (a || []).filter(hasPlan).slice(0, 12).map(function (x) { return { n: String(x.name || '').slice(0, 200), u: String(x.unit || '').slice(0, 40), t: +x.target || 0, mo: x.mode === 'pct' ? 'pct' : '', p: arr12(x.plan) }; }); };
+  return { k: pfKey(s, L), label: (s.label + ' ระดับ ' + L.level + ' ' + s.name).slice(0, 80), crit: String(critText(L) || '').slice(0, 3000), gap: String(L.gap || '').slice(0, 1200), action: String(L.action || '').slice(0, 1200), steps: st(L.steps), gsteps: st(L.gsteps) };
+}
+// Same as planSig in _worker.js
+function planAiSig(x) {
+  var st = function (a) { return a.map(function (y) { return [y.n, y.u, y.t, y.mo, y.p.join(',')].join('~'); }).join('^'); };
+  var t = [x.crit, x.gap, x.action, st(x.steps), st(x.gsteps)].join('\u0001'), h = 5381;
+  for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36) + '.' + t.length;
+}
+function planAiBox(x, self) {
+  var r = AI_RES['P|' + x.k], busy = S.paiBusy === x.k, it = planAiItem(x.s, x.L), stale = r && r.sig !== planAiSig(it), dis = busy || !!S.paiBusy || FY !== CUR_FY ? ' disabled' : '';
+  var useBtn = function (f, t) { return t ? '<div class="pai-draft"><span class="small muted">' + (f === 'p' ? 'ร่างข้อเสนอแนะต่อแผนการดำเนินงาน' : 'ร่างข้อเสนอแนะต่อแผนปรับปรุง GAP') + '</span><p>' + esc(t) + '</p><button class="btn sm" data-act="pai-use" data-f="' + f + '">' + ico('edit', 14) + 'ใช้ข้อความนี้</button></div>' : ''; };
+  return '<div class="dsec pai"><div class="pai-h"><h4>' + ico('bolt', 15) + ' AI ช่วยตรวจแผน</h4><button class="btn sm" data-act="pai-run"' + dis + '>' + (busy ? '<span class="spin" aria-hidden="true"></span>AI กำลังอ่านแผน…' : ico('bolt', 14) + (r ? 'ตรวจใหม่' : 'ตรวจด้วย AI')) + '</button></div>' +
+    (busy ? '<p class="small muted" style="margin:0">ใช้เวลาประมาณ 5–20 วินาที</p>' : '') +
+    (r ? (stale ? '<p class="small warn" style="margin:0">' + ico('alert', 13) + ' แผนเปลี่ยนหลัง AI ตรวจเมื่อ ' + esc(r.at || '') + ' · กดตรวจใหม่</p>' : '<p class="small muted" style="margin:0">ตรวจเมื่อ ' + esc(r.at || '') + ' · ข้อเสนอจาก AI อาจผิดได้ ตรวจกับแผนก่อนใช้</p>') +
+      (r.err ? '<p class="small bad" style="margin:6px 0 0">' + esc(r.err) + '</p>' : (r.items || []).length ? '<ul class="pai-list">' + r.items.map(function (f) { return '<li><span class="chip ' + (f.sev === 'info' ? 'info' : 'warn') + '">' + esc(PAI_T[f.type] || f.type) + '</span><b>' + esc(f.title) + '</b>' + (f.detail ? '<span class="small muted">' + esc(f.detail) + '</span>' : '') + '</li>'; }).join('') + '</ul>' : '<p class="small ok" style="margin:6px 0 0">' + ico('check', 13) + ' AI ไม่พบประเด็นในแผนนี้</p>') +
+      useBtn('p', r.fp) + (gapApplies(x.L) ? useBtn('g', r.fg) : '')
+      : '<p class="small muted" style="margin:0">ให้ AI อ่านค่าเกณฑ์ แผนรายเดือน GAP และแผนปรับปรุง GAP ของระดับนี้ แล้วร่างข้อเสนอแนะให้ กปม. ตรวจก่อนใช้ · ใช้โควตา AI รายวันร่วมกับการตรวจรายงานผล' + (aiUsage() ? ' (วันนี้ใช้ไป ' + Math.min(100, Math.round(aiUsage().n / aiUsage().limit * 100)) + '%)' : '') + '</p>') + '</div>';
+}
+function planAiRun() {
+  var key = S.pfl, c = key && lvOf(key.slice(0, key.lastIndexOf('|')), key.slice(key.lastIndexOf('|') + 1));
+  if (!c || !c.L) return;
+  if (!API) return toast('AI ช่วยตรวจใช้ได้ในระบบจริงเท่านั้น', 'info');
+  var it = planAiItem(c.s, c.L), r = AI_RES['P|' + key];
+  S.paiBusy = key; render();
+  fetch('/api/ai/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ fy: CUR_FY, item: it, force: !!(r && r.sig === planAiSig(it)) }) })
+    .then(function (res) { return res.json().then(function (j) { if (!res.ok) throw j; return j; }); })
+    .then(function (j) {
+      S.paiBusy = null; AI_RES['usage|' + j.day] = { n: j.used, limit: j.limit };
+      if (j.quota) { render(); return toast('โควตา AI ฟรีของวันนี้เต็มแล้ว · ใช้ได้อีกครั้ง 07:00 น.', 'alert'); }
+      AI_RES['P|' + key] = j.result; if (API.state) API.state.ai = AI_RES; logIt('AI ช่วยตรวจแผน ' + c.s.label + ' ระดับ ' + c.L.level); render();
+      toast(j.result && j.result.err ? j.result.err : 'AI ตรวจแผนเสร็จ · พบ ' + ((j.result && j.result.items) || []).length + ' ประเด็น', j.result && j.result.err ? 'alert' : 'check');
+    })
+    .catch(function (e) { S.paiBusy = null; render(); toast('AI ตรวจไม่สำเร็จ' + (e && e.error ? ': ' + e.error : ' ลองใหม่อีกครั้ง'), 'alert'); });
+}
+function planAiUse(f) {
+  var key = S.pfl, r = AI_RES['P|' + key], t = r && (f === 'p' ? r.fp : r.fg); if (!t) return;
+  var cur = Object.assign({ p: '', g: '' }, PFB[key]); cur[f] = cur[f] && cur[f].trim() ? cur[f].trim() + '\n' + t : t; cur.at = Date.now();
+  PFB[key] = cur; store('pfb' + FY, PFB); render(); toast('ใส่ร่างจาก AI ในช่องข้อเสนอแนะแล้ว · แก้ไขได้ก่อนกดส่ง', 'edit');
 }
 function pfSend(part) {
   var I = indBy(S.prv), k = I.code + '|' + part, n = pfNew(I, part); if (!n) return;
@@ -3563,6 +3611,8 @@ document.addEventListener('click', function (e) {
   if (d.pff) { S.pff = d.pff; S.pfl = null; return render(); }
   if (d.pfl) { S.pfl = d.pfl; return render(); }
   if (d.act === 'pf-send') return pfSend(d.part);
+  if (d.act === 'pai-run') return planAiRun();
+  if (d.act === 'pai-use') return planAiUse(d.f);
   if (d.act === 'pf-open') { var po = d.k.lastIndexOf('|'); S.view = 'ind'; S.ind = d.k.split('|')[0]; S.tab = d.kind; S.filter = 'all'; S.pl = { uid: d.k.slice(0, po), lv: d.k.slice(po + 1) }; S.plEnter = true; render(); return window.scrollTo(0, 0); }
   if (FY !== CUR_FY && (d.tri || d.wf || /^(submit|save|ask-return|confirm-return|return-findings|approve-rv|force-approve)$/.test(d.act))) return toast('ปีบัญชี ' + FY + ' ปิดรอบแล้ว แก้ไขไม่ได้', 'lock');
   if (d.act === 'open-closed' || d.act === 'back-current') { setYear(d.act === 'back-current' ? CUR_FY : CLOSED_FY); render(); return window.scrollTo(0, 0); }
