@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-15.1">
+<meta name="cbe-build" content="2026-12-17.1">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -1487,6 +1487,8 @@ function store(k, v) {
 }
 
 /* ================= live system: _worker.js serves data-2570.js with CBE_API, edits sync to Google Sheets ================= */
+// Live system but data-YYYY.js did not run (platform error page, cut connection): never fall back to the mock-up sign-in
+if (!window.CBE_API && /(^|;\s*)cbe_live=1/.test(document.cookie)) window.CBE_API = { error: 'เชื่อมต่อระบบไม่สำเร็จชั่วคราว กรุณาลองใหม่', retry: true };
 var API = window.CBE_API || null, API_STORES = { patch: 1, wf: 1, wfnote: 1, tri: 1, trinote: 1, unlock: 1, cfg: 1, pfb: 1, pfsent: 1 };
 var OUTBOX = { ops: {}, log: [] }, SENDING = Promise.resolve(), flushT, SAVE_FAILS = 0;
 // Send only the keys that changed since the last save; the server checks each one against the user's rights

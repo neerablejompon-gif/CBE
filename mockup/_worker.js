@@ -144,9 +144,13 @@ async function login(req, env) {
   if (u.roles.length > 1 && !Number.isInteger(b.r)) return json({ choose: u.roles.map((x, i) => ({ r: i, label: roleLabel(x) })), name: u.name });
   const cu = asRole(u, b.r);
   await appendRows(env, env.SYSTEM_SHEET_ID, 'log!A:D', [[stamp(), id, label(cu), 'เข้าสู่ระบบ']]);
-  return json({ ok: true, name: cu.name, role: roleLabel(cu), mustChange: !(a && a.hash) }, 200, { 'set-cookie': await sessionCookie(env, id, cu.r, a && a.pv) });
+  const h = new Headers({ 'content-type': 'application/json; charset=utf-8', ...noStore });
+  h.append('set-cookie', await sessionCookie(env, id, cu.r, a && a.pv)); h.append('set-cookie', LIVE_COOKIE);
+  return new Response(JSON.stringify({ ok: true, name: cu.name, role: roleLabel(cu), mustChange: !(a && a.hash) }), { headers: h });
 }
 // pv = password version: changing or resetting a password ends every session issued before it
+// Readable marker (no secret): tells the page it is the live system, so a failed data load shows an error instead of the mock-up sign-in
+const LIVE_COOKIE = 'cbe_live=1; Path=/; Secure; SameSite=Lax; Max-Age=31536000';
 async function sessionCookie(env, id, r, pv) {
   const p = b64url(enc.encode(JSON.stringify({ id, r, pv: pv || '', exp: Date.now() + SESSION_HOURS * 3600e3 })));
   const token = p + '.' + b64url(await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode(p)));
@@ -934,7 +938,7 @@ async function exportForm(req, env, fy) {
 // Tab '3.รายงานผลรวมขั้นตอน' (system-owned, rebuilt on every export; parseForm never reads it): the SE-AM report layout
 // (แบบฟอร์มรายงานผลการดำเนินงาน SEAM, columns A–AL) with every step of every level under its criteria: form steps, steps the
 // unit added and GAP steps, each as a plan row and a result row, next to the narrative, evidence and กปม. remarks.
-const REPORT_TAB = '3.รายงานผลรวมขั้นตอน', OLD_STEP_TAB = '3.ขั้นตอนรายระดับ', RCOLS = 38; // A..AL
+const REPORT_TAB = '3.รายงานผลรวมขั้นตอน', OLD_STEP_TAB = '3.ขั้นตอนรายระดับ', RCOLS = 40; // A..AN: AM/AN = กปม. feedback on the action plan / GAP plan (sent ones only) // A..AL
 const colA1 = n => { let s = ''; for (n++; n; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
 function reportGrid(fy, st, ind, part, subs, m) {
   const rows = [], merges = [], kinds = [], formulas = [], n12 = a => Array.from({ length: 12 }, (_, i) => +((a || [])[i]) || 0), tot = a => a.reduce((x, y) => x + y, 0);
@@ -957,6 +961,7 @@ function reportGrid(fy, st, ind, part, subs, m) {
       const R = k => rows[r0 + k];
       R(0)[1] = 'ระดับ ' + L.level; R(0)[2] = L.criteria; R(0)[7] = typeof p.gapNote === 'string' && p.gapNote ? L.gap + '\n' + p.gapNote : L.gap;
       R(0)[32] = typeof p.narrative === 'string' ? p.narrative : L.narrative; R(0)[36] = str(p.remark); R(0)[37] = str(p.note);
+      const fb = (st.pfb || {})[[ind, part, s.code, L.level].join('|')], fbSent = (st.pfsent || {})[ind + '|' + part]; if (fb && fbSent && fb.at <= fbSent.at) { R(0)[38] = str(fb.p); R(0)[39] = str(fb.g); }
       steps.forEach((x, i) => {
         const pl = n12(x.pl), r = n12(x.r), isPct = x.mo === 'pct', tg = isPct ? 100 : (+x.t || tot(pl)), cp = isPct ? Math.max(0, ...pl.slice(0, m + 1)) : tot(pl.slice(0, m + 1)), cr = isPct ? Math.max(0, ...r.slice(0, m + 1)) : tot(r.slice(0, m + 1)), all = isPct ? Math.max(...r) : tot(r);
         const a = R(2 * i), b = R(2 * i + 1);
@@ -966,7 +971,7 @@ function reportGrid(fy, st, ind, part, subs, m) {
         [8, 9, 10, 11, 12, 27, 29].forEach(c => merge(r0 + 2 * i, r0 + 2 * i + 1, c, c));
       });
       mr.forEach((x, i) => { R(i)[33] = x.req; R(i)[34] = x.has ? '✓' : ''; R(i)[35] = x.ev; });
-      merge(r0, r0 + n - 1, 1, 1); merge(r0, r0 + n - 1, 2, 6); merge(r0, r0 + n - 1, 7, 7); merge(r0, r0 + n - 1, 32, 32); merge(r0, r0 + n - 1, 36, 36); merge(r0, r0 + n - 1, 37, 37);
+      merge(r0, r0 + n - 1, 1, 1); merge(r0, r0 + n - 1, 2, 6); merge(r0, r0 + n - 1, 7, 7); merge(r0, r0 + n - 1, 32, 32); merge(r0, r0 + n - 1, 38, 38); merge(r0, r0 + n - 1, 39, 39); merge(r0, r0 + n - 1, 36, 36); merge(r0, r0 + n - 1, 37, 37);
     });
   });
   return { rows, merges, kinds, formulas, W };
@@ -986,14 +991,14 @@ async function writeReport(env, fy, st, ind, part, u) {
     ['ติดตามถึงเดือน', '', MONTHS[m]],
     ['หากมีข้อสงสัยให้ติดต่อ กองประเมินผล 343'], [],
     ['ลำดับ', 'ระดับ', 'ค่าเกณฑ์วัด', '', '', '', '', 'วิเคราะห์ GAP', 'ขั้นตอนการดำเนินงาน', 'น้ำหนัก', 'เป้าหมาย', 'คะแนนถ่วง', 'หน่วยนับ', 'แผนผล', 'กำหนดระยะเวลาการดำเนินงานแต่ละขั้นตอน/กิจกรรม', '', '', '', '', '', '', '', '', '', '', '',
-      'ความก้าวหน้าเทียบ\nแผนสะสมถึง ' + MONTHS[m], '', 'ความก้าวหน้าเทียบ\nแผนทั้งปี', '', 'คะแนน\nปัจจุบัน', 'คะแนนถ่วงน้ำหนัก', 'รายละเอียดผลการดำเนินงานตามแผนการดำเนินงาน', 'Minimum Requirement ตามที่ สคร.', 'มีเอกสาร', 'ชื่อหลักฐานประกอบผลการดำเนินงาน', 'ข้อสังเกตของ กปม.', 'คำอธิบายเพิ่มเติม'],
+      'ความก้าวหน้าเทียบ\nแผนสะสมถึง ' + MONTHS[m], '', 'ความก้าวหน้าเทียบ\nแผนทั้งปี', '', 'คะแนน\nปัจจุบัน', 'คะแนนถ่วงน้ำหนัก', 'รายละเอียดผลการดำเนินงานตามแผนการดำเนินงาน', 'Minimum Requirement ตามที่ สคร.', 'มีเอกสาร', 'ชื่อหลักฐานประกอบผลการดำเนินงาน', 'ข้อสังเกตของ กปม.', 'คำอธิบายเพิ่มเติม', 'ข้อเสนอแนะต่อแผนการดำเนินงาน (กปม.)', 'ข้อเสนอแนะต่อแผนปรับปรุง GAP (กปม.)'],
     Array(14).fill('').concat(MONTHS, ['สะสม', '%', 'ทั้งปี', '%'])];
-  await putRanges(env, f.id, [{ range: `${q}!A1:AL${N}`, values: head.concat(rows) }]);
+  await putRanges(env, f.id, [{ range: `${q}!A1:AN${N}`, values: head.concat(rows) }]);
   if (formulas.length) await g(env, `${SHEETS}${f.id}/values:batchUpdate`, { method: 'POST', json: { valueInputOption: 'USER_ENTERED', data: formulas.map(([r, c, v]) => ({ range: `${q}!${colA1(c)}${r + 9}`, values: [[v]] })) } });
   const rng = (r1, r2, c1, c2) => ({ sheetId: sid, startRowIndex: r1, endRowIndex: r2, startColumnIndex: c1, endColumnIndex: c2 });
   const hex = h => ({ red: parseInt(h.slice(1, 3), 16) / 255, green: parseInt(h.slice(3, 5), 16) / 255, blue: parseInt(h.slice(5, 7), 16) / 255 });
   const fmt = (r, f, fields) => ({ repeatCell: { range: r, cell: { userEnteredFormat: f }, fields: 'userEnteredFormat(' + fields + ')' } });
-  const widths = [57, 63, 90, 90, 90, 90, 90, 300, 300, 60, 70, 70, 70, 50].concat(Array(12).fill(58), [70, 66, 70, 66, 66, 80, 480, 300, 60, 300, 260, 160]);
+  const widths = [57, 63, 90, 90, 90, 90, 90, 300, 300, 60, 70, 70, 70, 50].concat(Array(12).fill(58), [70, 66, 70, 66, 66, 80, 480, 300, 60, 300, 260, 160, 320, 320]);
   const line = { style: 'SOLID', color: hex('#BFBFBF') }, reqs = [
     fmt(rng(0, N, 0, RCOLS), { verticalAlignment: 'TOP', wrapStrategy: 'WRAP', textFormat: { fontSize: 10 } }, 'verticalAlignment,wrapStrategy,textFormat'),
     fmt(rng(0, 5, 0, RCOLS), { wrapStrategy: 'OVERFLOW_CELL' }, 'wrapStrategy'), // no merge here: a merge may not cross the frozen columns
@@ -1010,7 +1015,7 @@ async function writeReport(env, fy, st, ind, part, u) {
     { updateBorders: { range: rng(6, N, 0, RCOLS), top: line, bottom: line, left: line, right: line, innerHorizontal: line, innerVertical: line } },
 { mergeCells: { range: rng(6, 8, 2, 7), mergeType: 'MERGE_ALL' } }, { mergeCells: { range: rng(6, 7, 14, 26), mergeType: 'MERGE_ALL' } },
     { mergeCells: { range: rng(6, 7, 26, 28), mergeType: 'MERGE_ALL' } }, { mergeCells: { range: rng(6, 7, 28, 30), mergeType: 'MERGE_ALL' } }
-  ].concat([0, 1, 7, 8, 9, 10, 11, 12, 13, 30, 31, 32, 33, 34, 35, 36, 37].map(c => ({ mergeCells: { range: rng(6, 8, c, c + 1), mergeType: 'MERGE_ALL' } })),
+  ].concat([0, 1, 7, 8, 9, 10, 11, 12, 13, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39].map(c => ({ mergeCells: { range: rng(6, 8, c, c + 1), mergeType: 'MERGE_ALL' } })),
     widths.map((px, c) => ({ updateDimensionProperties: { range: { sheetId: sid, dimension: 'COLUMNS', startIndex: c, endIndex: c + 1 }, properties: { pixelSize: px }, fields: 'pixelSize' } })));
   kinds.forEach((k, i) => {
     if (k === 'sub') reqs.push(fmt(rng(8 + i, 9 + i, 0, RCOLS), { backgroundColor: hex('#E2EFD9'), textFormat: { bold: true }, verticalAlignment: 'MIDDLE' }, 'backgroundColor,textFormat,verticalAlignment'),
