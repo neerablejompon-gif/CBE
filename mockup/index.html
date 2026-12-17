@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-17.2">
+<meta name="cbe-build" content="2026-12-17.3">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -1387,6 +1387,10 @@ td, th, .trow, .pl td, .doc, .lib-head { border-color: var(--hair-in) !important
 .snip { display: inline-flex; align-items: center; border: 1px solid var(--hair); border-radius: 99px; background: var(--glass-solid); overflow: hidden; }
 .snip button { border: 0; background: none; font: inherit; font-size: 12px; padding: 3px 8px; cursor: pointer; color: var(--ink-2); } .snip button:hover { background: var(--primary-soft); color: var(--primary); }
 .snip .snip-x { padding: 3px 7px; color: var(--ink-3); border-left: 1px solid var(--hair); }
+.pf-filter { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; width: 100%; }
+.pf-filter button { display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--hair); background: var(--glass-solid); font: inherit; color: var(--ink-2); cursor: pointer; text-align: left; }
+.pf-filter button b { font-size: 17px; line-height: 1.2; color: var(--ink); } .pf-filter button b.warn { color: var(--warn); } .pf-filter button b.bad { color: var(--bad); }
+.pf-filter button span { font-size: 11.5px; white-space: nowrap; } .pf-filter button[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
 </style>
 </head>
 <body>
@@ -1723,7 +1727,9 @@ function pfFollow(s, L) {
   if (!o || !x || !sn || x.at > sn.at) return null;
   var c = snapPlan(s, L); return JSON.stringify([c.st, c.gs, c.ac]) !== JSON.stringify([o.st, o.gs, o.ac]) ? 'done' : 'wait';
 }
-var PF_FOLLOW = { done: { t: 'ปรับแผนแล้ว', c: 'ok', i: 'check' }, wait: { t: 'ยังไม่ปรับแผน', c: 'warn', i: 'clock' } }, PRV_T = { ok: { t: 'ผ่าน', c: 'ok', i: 'check' }, fix: { t: 'ต้องปรับ', c: 'bad', i: 'alert' } };
+// Review status needs no clicks: feedback written → ต้องปรับ; level opened without feedback → ดูแล้ว
+function prvOf(k) { var f = PFB[k]; if (f && ((f.p || '').trim() || (f.g || '').trim())) return 'fix'; return PRV[k] ? 'seen' : null; }
+var PF_FOLLOW = { done: { t: 'ปรับแผนแล้ว', c: 'ok', i: 'check' }, wait: { t: 'ยังไม่ปรับแผน', c: 'warn', i: 'clock' } }, PRV_T = { seen: { t: 'ดูแล้ว', c: 'mute', i: 'eye' }, fix: { t: 'ต้องปรับ', c: 'bad', i: 'alert' } };
 // Comment bank (cfg "snips", กปม. only): insert into a feedback box, save the box's text, remove
 function snipBar(target) {
   var sn = (CFG.snips || []).slice(0, 30);
@@ -2548,19 +2554,19 @@ function vPlanReview() {
     return '<button class="q2" data-prv="' + J.code + '"' + (J === I ? ' aria-current="true"' : '') + '><b>' + J.no + ' · ' + esc(J.label) + '</b><span class="qm"><span class="warn">ควรดู ' + fl + '</span> · ข้อเสนอแนะ ' + fb + (nw ? ' · <span class="bad">ยังไม่ส่ง ' + nw + '</span>' : '') + '</span></button>';
   }).join('');
   var items = []; I.subs.forEach(function (s) { if (s.part !== part) return; s.levels.forEach(function (L) { var f = planFlags(L), k = pfKey(s, L); items.push({ s: s, L: L, f: f, k: k, fb: PFB[k] }); }); });
-  items.forEach(function (x) { x.mark = PRV[x.k] && PRV[x.k].s; x.fu = pfFollow(x.s, x.L); });
+  items.forEach(function (x) { x.mark = prvOf(x.k); x.fu = pfFollow(x.s, x.L); });
   var cnt = { all: items.length, flag: items.filter(function (x) { return x.f.length; }).length, fb: items.filter(function (x) { return x.fb; }).length, todo: items.filter(function (x) { return !x.mark; }).length, wait: items.filter(function (x) { return x.fu === 'wait'; }).length };
   var shown = items.filter(function (x) { return pf === 'all' || (pf === 'flag' ? x.f.length : pf === 'todo' ? !x.mark : pf === 'wait' ? x.fu === 'wait' : x.fb); });
   if (!S.pfl || !items.some(function (x) { return x.k === S.pfl; })) S.pfl = (shown[0] || items[0] || {}).k || null;
   var sel = items.filter(function (x) { return x.k === S.pfl; })[0], sent = PFS[I.code + '|' + part], nw = pfNew(I, part), self = isSelfRv(I.code);
   var list = shown.length ? shown.map(function (x) {
     return '<button class="frow" data-pfl="' + esc(x.k) + '" role="option" aria-selected="' + (x.k === S.pfl) + '"><span class="dot ' + (x.f.some(function (f) { return PF_FLAG[f].c === 'bad'; }) ? 'critical' : x.f.length ? 'warning' : 'info') + '"></span><span style="min-width:0"><span class="t">' + esc(x.s.label) + ' ระดับ ' + x.L.level + '</span>' +
-      '<span class="small muted">' + (x.f.length ? x.f.map(function (f) { return PF_FLAG[f].t; }).join(' · ') : 'ไม่มีข้อสังเกตอัตโนมัติ') + '</span>' + (x.mark || x.fu ? '<span class="pr-tags">' + (x.mark ? chip(PRV_T[x.mark]) : '') + (x.fu ? chip(PF_FOLLOW[x.fu]) : '') + '</span>' : '') + '</span><span class="mk">' + (x.fb ? '<span class="' + (sent && x.fb.at <= sent.at ? 'ok' : 'warn') + '" title="' + (sent && x.fb.at <= sent.at ? 'ส่งแล้ว' : 'ร่าง ยังไม่ส่ง') + '">' + ico('edit', 15) + '</span>' : '') + '</span></button>';
+      '<span class="small muted">' + (x.f.length ? x.f.map(function (f) { return PF_FLAG[f].t; }).join(' · ') : 'ไม่มีข้อสังเกตอัตโนมัติ') + '</span>' + (x.mark === 'fix' || x.fu ? '<span class="pr-tags">' + (x.mark === 'fix' ? chip(PRV_T.fix) : '') + (x.fu ? chip(PF_FOLLOW[x.fu]) : '') + '</span>' : '') + '</span><span class="mk">' + (x.fb ? '<span class="' + (sent && x.fb.at <= sent.at ? 'ok' : 'warn') + '" title="' + (sent && x.fb.at <= sent.at ? 'ส่งแล้ว' : 'ร่าง ยังไม่ส่ง') + '">' + ico('edit', 15) + '</span>' : '') + '</span></button>';
   }).join('') : '<div class="empty">' + ico('check') + 'ไม่มีรายการตามตัวกรองนี้</div>';
   var detail = !sel ? '<div class="empty">' + ico('calendar') + 'เลือกระดับเพื่อดูแผน</div>' : (function (x) {
     var L = x.L, fb = x.fb || {}, isSent = x.fb && sent && x.fb.at <= sent.at, dis = self || FY !== CUR_FY ? ' disabled' : '';
     return '<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;gap:6px;flex-wrap:wrap">' + x.f.map(function (f) { return chip(PF_FLAG[f]); }).join('') + '</div><h2 style="font-size:18px">' + esc(x.s.label) + ' ระดับ ' + L.level + '</h2><p class="sub" style="margin:0">' + esc(x.s.name) + '</p></div>' +
-      '<div class="dsec pr-mark"><span class="small muted">ผลการตรวจระดับนี้</span>' + ['ok', 'fix'].map(function (m) { return '<button class="btn sm' + (x.mark === m ? (m === 'ok' ? ' ok' : ' danger') : '') + '" data-act="prv-mark" data-m="' + m + '" aria-pressed="' + (x.mark === m) + '"' + dis + '>' + ico(PRV_T[m].i, 14) + PRV_T[m].t + '</button>'; }).join('') + (x.fu ? chip(PF_FOLLOW[x.fu]) : '') + '</div>' +
+      (x.mark || x.fu ? '<div class="dsec pr-mark"><span class="small muted">สถานะ</span>' + (x.mark ? chip(PRV_T[x.mark]) : '') + (x.fu ? chip(PF_FOLLOW[x.fu]) : '') + '<span class="small muted">' + (x.mark === 'fix' ? 'มีข้อเสนอแนะในช่องด้านล่าง' : 'ไม่มีข้อเสนอแนะ') + '</span></div>' : '') +
       '<div class="dsec"><h4>ค่าเกณฑ์</h4><p class="criteria clamp" style="font-size:13.5px">' + (esc(critText(L)) || '<span class="muted">–</span>') + '</p></div>' + planDiff(x.s, L) +
       '<div class="dsec"><h4>' + ico('calendar', 15) + ' แผนการดำเนินงาน</h4>' + pfSteps(L.steps, false) + '</div>' +
       '<div class="dsec"><h4>' + ico('trend', 15) + ' แผนปรับปรุง GAP</h4>' + (gapApplies(L) ? (L.gap ? '<p class="small" style="margin:0 0 6px"><b>GAP:</b> ' + esc(L.gap) + '</p>' : '') + ((L.action || '').trim() ? '<p class="small" style="margin:0 0 6px"><b>แนวทาง:</b> ' + esc(L.action) + '</p>' : '') + pfSteps(L.gsteps || [], true) : '<p class="small muted" style="margin:0">ระดับนี้ไม่มี GAP</p>') + '</div>' +
@@ -2571,13 +2577,13 @@ function vPlanReview() {
       '<div class="dsec" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="pf-open" data-kind="plan" data-k="' + esc(x.s.uid) + '|' + L.level + '">' + ico('calendar', 15) + 'เปิดหน้าแผน</button>' + (gapApplies(L) ? '<button class="btn sm" data-act="pf-open" data-kind="gap" data-k="' + esc(x.s.uid) + '|' + L.level + '">' + ico('trend', 15) + 'เปิดหน้าแผน GAP</button>' : '') + '</div>';
   })(sel);
   var partSeg = I.parts.length > 1 ? '<div class="seg" role="group" aria-label="แบบฟอร์ม">' + I.parts.map(function (p) { return '<button data-prp="' + p.key + '" aria-pressed="' + (p.key === part) + '">' + p.key + (pfNew(I, p.key) ? ' <span class="count">' + pfNew(I, p.key) + '</span>' : '') + '</button>'; }).join('') + '</div>' : '';
-  var fseg = '<div class="seg" role="group" aria-label="กรอง">' + [['flag', 'ควรดู'], ['todo', 'ยังไม่ตรวจ'], ['fb', 'มีข้อเสนอแนะ'], ['wait', 'รอปรับแผน'], ['all', 'ทั้งหมด']].map(function (o) { return '<button data-pff="' + o[0] + '" aria-pressed="' + (pf === o[0]) + '">' + o[1] + ' <b class="num">' + cnt[o[0]] + '</b></button>'; }).join('') + '</div>';
+  var fseg = '<div class="pf-filter" role="group" aria-label="กรอง">' + [['flag', 'ควรดู', 'warn'], ['todo', 'ยังไม่ได้ดู', ''], ['fb', 'มีข้อเสนอแนะ', 'bad'], ['wait', 'รอปรับแผน', 'warn'], ['all', 'ทั้งหมด', '']].map(function (o) { return '<button data-pff="' + o[0] + '" aria-pressed="' + (pf === o[0]) + '"><b class="num ' + o[2] + '">' + cnt[o[0]] + '</b><span>' + o[1] + '</span></button>'; }).join('') + '</div>';
   var decide = '<div class="decide glass"><div class="sum"><b>' + esc(I.label) + (I.parts.length > 1 ? ' · ' + part : '') + '</b> · ข้อเสนอแนะ ' + cnt.fb + ' ระดับ' + (nw ? ' · <span class="warn">ยังไม่ส่ง ' + nw + '</span>' : '') +
       '<br><span class="muted small">' + (sent ? 'ส่งล่าสุด ' + esc(sent.t || '') : 'ยังไม่เคยส่ง') + ' · ผู้รับผิดชอบเห็นในหน้า "งานของฉัน" และหน้าแผน และได้รับ LINE (ถ้าผูกบัญชี)</span></div>' +
     '<button class="btn primary" data-act="pf-send" data-part="' + part + '"' + (nw && !self && FY === CUR_FY ? '' : ' disabled') + '>' + ico('send', 16) + 'ส่งข้อเสนอแนะ' + (nw ? ' (' + nw + ')' : '') + '</button></div>';
   return '<section class="view">' + rvModeSeg() + '<div><h1>ตรวจแผน</h1><p class="lead">แผนการดำเนินงานและแผนปรับปรุง GAP รายระดับ · ระบบชี้ระดับที่ควรดูก่อน · เขียนข้อเสนอแนะ แล้วกดส่งครั้งเดียวต่อแบบฟอร์ม</p></div>' +
     '<div class="rv3"><nav class="pane glass" aria-label="ตัวชี้วัด"><div class="pane-h"><b class="small muted">ตัวชี้วัด</b></div><div class="pane-b qlist">' + queue + '</div></nav>' +
-      '<div class="pane glass"><div class="pane-h" style="display:flex;flex-direction:column;gap:8px"><b>' + I.no + ' · ' + esc(I.label) + ' <span class="small muted" style="font-weight:500">ตรวจแล้ว ' + (cnt.all - cnt.todo) + '/' + cnt.all + ' ระดับ</span></b><div class="bar ' + (cnt.todo ? '' : 'ok') + '"><span style="width:' + (cnt.all ? (cnt.all - cnt.todo) / cnt.all * 100 : 0) + '%"></span></div><div style="display:flex;gap:8px;flex-wrap:wrap">' + partSeg + fseg + '</div></div><div class="pane-b pf-list" role="listbox" aria-label="ระดับ">' + list + '</div></div>' +
+      '<div class="pane glass"><div class="pane-h" style="display:flex;flex-direction:column;gap:8px"><b>' + I.no + ' · ' + esc(I.label) + ' <span class="small muted" style="font-weight:500">ดูแล้ว ' + (cnt.all - cnt.todo) + '/' + cnt.all + ' ระดับ</span></b><div class="bar ' + (cnt.todo ? '' : 'ok') + '"><span style="width:' + (cnt.all ? (cnt.all - cnt.todo) / cnt.all * 100 : 0) + '%"></span></div><div style="display:flex;gap:8px;flex-wrap:wrap">' + partSeg + fseg + '</div></div><div class="pane-b pf-list" role="listbox" aria-label="ระดับ">' + list + '</div></div>' +
       '<div class="pane glass"><div class="pane-b" style="padding:18px 20px">' + detail + '</div></div></div>' + decide + '</section>';
 }
 /* AI plan review: one level at a time, kept in AI_RES["P|" + level key]; กปม. copies a draft into the feedback and edits it */
@@ -3677,11 +3683,10 @@ document.addEventListener('click', function (e) {
   if (d.prv) { S.prv = d.prv; S.pfl = null; return render(); }
   if (d.prp) { S.prp = d.prp; S.pfl = null; return render(); }
   if (d.pff) { S.pff = d.pff; S.pfl = null; return render(); }
-  if (d.pfl) { S.pfl = d.pfl; return render(); }
+  if (d.pfl) { S.pfl = d.pfl; if (isAudit() && FY === CUR_FY && !PRV[d.pfl] && !isSelfRv(d.pfl.split('|')[0])) { PRV[d.pfl] = { s: 'seen', at: Date.now() }; store('prv' + FY, PRV); } return render(); }
   if (d.act === 'pf-send') return pfSend(d.part);
   if (d.act === 'pai-run') return planAiRun();
   if (/^snip-/.test(d.act || '')) return snipAct(d);
-  if (d.act === 'prv-mark') { var mk = S.pfl; if (!mk || FY !== CUR_FY) return; if (PRV[mk] && PRV[mk].s === d.m) delete PRV[mk]; else PRV[mk] = { s: d.m, at: Date.now() }; store('prv' + FY, PRV); return render(); }
   if (d.act === 'pai-use') return planAiUse(d.f);
   if (d.act === 'pf-open') { var po = d.k.lastIndexOf('|'); S.view = 'ind'; S.ind = d.k.split('|')[0]; S.tab = d.kind; S.filter = 'all'; S.pl = { uid: d.k.slice(0, po), lv: d.k.slice(po + 1) }; S.plEnter = true; render(); return window.scrollTo(0, 0); }
   if (FY !== CUR_FY && (d.tri || d.wf || /^(submit|save|ask-return|confirm-return|return-findings|approve-rv|force-approve)$/.test(d.act))) return toast('ปีบัญชี ' + FY + ' ปิดรอบแล้ว แก้ไขไม่ได้', 'lock');
