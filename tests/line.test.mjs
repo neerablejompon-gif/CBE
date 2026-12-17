@@ -72,7 +72,7 @@ const call = async (path, init = {}) => { const r = await worker.fetch(new Reque
 const PW = {};
 async function signIn(id, password = PW[id] || 'cbe@' + id) {
   const r = await call('/api/login', { method: 'POST', headers: { origin: 'https://cbe.example' }, body: JSON.stringify({ id, password }) });
-  assert.equal(r.status, 200, 'login ' + id); return r.headers.get('set-cookie').split(';')[0];
+  assert.equal(r.status, 200, 'login ' + id); assert.match(r.headers.get('set-cookie'), /cbe_live=1/); return r.headers.get('set-cookie').split(';')[0];
 }
 const post = (path, cookie, body) => call(path, { method: 'POST', headers: { origin: 'https://cbe.example', cookie, 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
 function hook(events) {
@@ -203,6 +203,13 @@ await ok('export adds tab 3.รายงานผลรวมขั้นตอ�
   const lv2 = flat.findIndex((r, k) => k > s1 && r.split('|')[1] === 'ระดับ 2'); assert.ok(lv2 > 0 && lv2 <= i); assert.equal(t[lv2][32], 'ผลระดับ 2');
   const j = flat.findIndex(r => r.includes('[GAP] ปรับปรุงคู่มือ')); assert.ok(j > i); assert.equal(t[j][12], '%');
   assert.equal(flat.filter(r => r.includes('ประชุมคณะทำงาน')).length, 1, 'rebuilt, not duplicated');
+  assert.equal(t[6][38], 'ข้อเสนอแนะต่อแผนการดำเนินงาน (กปม.)'); assert.equal(t[6][39], 'ข้อเสนอแนะต่อแผนปรับปรุง GAP (กปม.)');
+  const at = Date.now(); await post('/api/save', aud, { fy: 2570, ops: [{ s: 'pfb', k: 'RM|RM|1.1|2', v: { p: 'เพิ่มขั้นตอนสำรวจ', g: 'เริ่มให้เร็วขึ้น', at } }], log: [] });
+  await call('/api/export?part=RM', { headers: { cookie: rep } });
+  let t2 = books.formRM['3.รายงานผลรวมขั้นตอน']; assert.ok(!t2.some(r => (r || []).includes('เพิ่มขั้นตอนสำรวจ')), 'draft feedback not exported');
+  await post('/api/save', aud, { fy: 2570, ops: [{ s: 'pfsent', k: 'RM|RM', v: { at: at + 1 } }], log: [] });
+  await call('/api/export?part=RM', { headers: { cookie: rep } });
+  t2 = books.formRM['3.รายงานผลรวมขั้นตอน']; const lv = t2.findIndex(r => r && r[38] === 'เพิ่มขั้นตอนสำรวจ'); assert.ok(lv > 0 && t2[lv][39] === 'เริ่มให้เร็วขึ้น' && t2[lv][1] === 'ระดับ 2', 'sent feedback in AM/AN on the level row');
 });
 await ok('excel export: the form sheet itself, after writing saved levels back; own indicator only', async () => {
   const r = await call('/api/export?part=RM', { headers: { cookie: rep } }); assert.equal(r.status, 200);

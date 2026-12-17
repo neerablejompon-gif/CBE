@@ -1,5 +1,5 @@
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
-const ctx = vm.createContext({ console, Response, Request, URL, URLSearchParams, crypto, TextEncoder, TextDecoder, atob, btoa });
+const ctx = vm.createContext({ console, Response, Request, Headers, URL, URLSearchParams, crypto, TextEncoder, TextDecoder, atob, btoa });
 vm.runInContext(fs.readFileSync(require('path').join(__dirname, '..', '..', 'mockup', '_worker.js'), 'utf8').replace('export default {', 'var __default = {'), ctx);
 ctx.USERS = [['5199', 'reporter', 'RM', '', 'จอมพล'], ['5199', 'audit', '', '', ''], ['1001', 'reporter', 'DT', '', 'TEST'], ['2001', 'exec', '', '', 'ผบ'], ['3001', 'reporter', 'RM', 'SM', 'ผิด'], ['3002', 'reporter', 'SCM', 'sm', 'ตัวเล็ก'], ['4001', 'reporter', 'RM', 'SM', 'x'], ['4001', 'audit', '', '', 'x'], ['6001', 'reporter', 'DT', '', 'ใหม่']];
 ctx.LOG = [];
