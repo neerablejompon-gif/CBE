@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-17.3">
+<meta name="cbe-build" content="2026-12-17.4">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -2012,7 +2012,7 @@ function sidebar() {
     h += '<div class="nav-label">องค์กร</div>' + nav('data-go="home"', 'ภาพรวม CBE', ico('grid', 19), S.view === 'home');
     if (isAudit()) h += nav('data-go="review"', 'พื้นที่ผู้ตรวจสอบ', ico('shield', 19), S.view === 'review', q ? '<span class="count">' + q + '</span>' : '');
     h += '<div class="nav-label">ตัวชี้วัด</div>' + INDS.map(function (I) {
-      return nav('data-ind="' + I.code + '"', esc(I.name), '<span class="no">' + I.no + '</span>', S.view === 'ind' && S.ind === I.code, '<span class="sc">' + fmt(indCalc(I, S.month).score) + '</span>');
+      return nav('data-ind="' + I.code + '" title="' + esc(I.name) + '"', esc(I.label), '<span class="no">' + I.no + '</span>', S.view === 'ind' && S.ind === I.code, '<span class="sc">' + fmt(indCalc(I, S.month).score) + '</span>');
     }).join('');
     if (isAudit()) h += '<div class="nav-label">ระบบ</div>' + nav('data-go="config"', 'Config การกรอกแผน', ico('sliders', 19), S.view === 'config') + nav('data-go="users"', 'ผู้ใช้และสิทธิ์', ico('users', 19), S.view === 'users') + nav('data-go="log"', 'Audit trail', ico('log', 19), S.view === 'log');
   } else {
