@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-17.4">
+<meta name="cbe-build" content="2026-12-17.5">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -1391,6 +1391,16 @@ td, th, .trow, .pl td, .doc, .lib-head { border-color: var(--hair-in) !important
 .pf-filter button { display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--hair); background: var(--glass-solid); font: inherit; color: var(--ink-2); cursor: pointer; text-align: left; }
 .pf-filter button b { font-size: 17px; line-height: 1.2; color: var(--ink); } .pf-filter button b.warn { color: var(--warn); } .pf-filter button b.bad { color: var(--bad); }
 .pf-filter button span { font-size: 11.5px; white-space: nowrap; } .pf-filter button[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
+/* ===== modern scrollbars: thin, rounded, no arrows; darker on hover ===== */
+/* Chrome 121+ ignores ::-webkit-scrollbar once scrollbar-color is set, so the standard properties are for Firefox only */
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink-3) 38%, transparent) transparent; } .side, .side * { scrollbar-color: rgba(255,255,255,.25) transparent; } }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ink-3) 34%, transparent); border-radius: 99px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--primary) 60%, transparent); border-width: 2px; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-corner { background: transparent; }
+.side ::-webkit-scrollbar-thumb, .side::-webkit-scrollbar-thumb { background-color: rgba(255,255,255,.22); }
 </style>
 </head>
 <body>
