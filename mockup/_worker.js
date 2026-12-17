@@ -25,7 +25,8 @@
 
 const IND_PARTS = { CG: ['CG'], SP: ['SP'], RM: ['RM'], SCM: ['SM', 'CM'], DT: ['DT'], HCM: ['HCM'], KMIM: ['KM', 'IM'], IA: ['IA'] };
 // pfb: กปม. feedback on a level's plans (key IND|PART|code|lv → { p, g, at }); pfsent: when it was sent to the form's reporters (IND|PART → { at, t, n })
-const STORES = ['patch', 'wf', 'wfnote', 'tri', 'trinote', 'unlock', 'cfg', 'ai', 'pfb', 'pfsent'];
+// prv: กปม. review mark per level in plan review ('ok' | 'fix'); snap: what a level looked like when กปม. returned the report (R|key) or sent plan feedback (P|key)
+const STORES = ['patch', 'wf', 'wfnote', 'tri', 'trinote', 'unlock', 'cfg', 'ai', 'pfb', 'pfsent', 'prv', 'snap'];
 const WF = ['draft', 'submitted', 'approved', 'returned'];
 const MONTHS = ['ต.ค.', 'พ.ย.', 'ธ.ค.', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.'];
 const SUM_TAB = "'1.สรุปรายงานผู้บริหาร'", FORM_TAB = "'2.ผลตามเกณฑ์และ GAP'";
@@ -360,6 +361,7 @@ function stateFor(u, st) {
   STORES.forEach(s => { out[s] = {}; Object.keys(st[s] || {}).filter(mine).forEach(k => { out[s][k] = st[s][k]; }); });
   out.cfg = st.cfg; // plan-entry windows apply to every reporter
   out.ai = {}; // AI pre-check results are for กปม. only
+  out.prv = {}; out.snap = {}; // review marks and snapshots are กปม.'s working notes
   // plan feedback: only what กปม. has sent, not drafts
   Object.keys(out.pfb).forEach(k => { const sn = (st.pfsent || {})[k.split('|').slice(0, 2).join('|')]; if (!sn || !(out.pfb[k].at <= sn.at)) delete out.pfb[k]; });
   return out;
@@ -515,7 +517,7 @@ async function check(env, fy, u, st, op) {
     if (op.v && Array.isArray(op.v.gs) && planClosed(st, 'gap', op.k.split('|')[1]) && plans(op.v.gs) !== plans(prev.gs || (Array.isArray(prev.gapPlan) && prev.gapPlan.some(Number) ? [{ p: prev.gapPlan }] : []))) fail(409, 'ปิดรับการแก้ไขแผนปรับปรุง GAP แล้ว');
   } else if (op.s === 'ai') {
     fail(403, 'ผล AI บันทึกโดยระบบเท่านั้น');
-  } else if (audit && (op.s === 'wf' ? isSelf(u, op.k.split('|')[0]) : op.s === 'wfnote' ? isSelf(u, op.k.split(':')[0].split('|')[0]) : op.s === 'tri' || op.s === 'trinote' ? isSelf(u, op.k.split('|')[1]) : op.s === 'pfb' || op.s === 'pfsent' ? isSelf(u, op.k.split('|')[0]) : op.s === 'unlock' ? isSelf(u, op.k.split('|')[0]) : false)) {
+  } else if (audit && (op.s === 'wf' ? isSelf(u, op.k.split('|')[0]) : op.s === 'wfnote' ? isSelf(u, op.k.split(':')[0].split('|')[0]) : op.s === 'tri' || op.s === 'trinote' ? isSelf(u, op.k.split('|')[1]) : op.s === 'pfb' || op.s === 'pfsent' || op.s === 'prv' ? isSelf(u, op.k.split('|')[0]) : op.s === 'snap' ? isSelf(u, op.k.split('|')[1]) : op.s === 'unlock' ? isSelf(u, op.k.split('|')[0]) : false)) {
     fail(403, SELF_MSG);
   } else if (op.s === 'wf') {
     if (audit ? !WF.includes(op.v) : !(reporter && op.k === wfKeyOf(u.ind, u.part) && op.v === 'submitted' && editable(st, u))) fail(403, 'ไม่มีสิทธิ์เปลี่ยนสถานะรายงานนี้');
