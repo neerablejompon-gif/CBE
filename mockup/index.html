@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-18.1">
+<meta name="cbe-build" content="2026-12-18.2">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -1584,7 +1584,7 @@ function buildPart(key, forms, fy) {
       if (!t.remark && EL.remark) t.remark = EL.remark;
     }); });
     var ss = seedSubs[s.code];
-    return { part: key, code: s.code, topic: s.code.split('.')[0], name: ss ? ss[1] : s.name, weight: s.weight || (ss ? ss[2] : 0) || (assumed ? 50 / subs.length : 0),
+    return { part: key, code: s.code, topic: s.code.split('.')[0], name: (fy >= 2570 && s.name) || (ss ? ss[1] : s.name), weight: s.weight || (ss ? ss[2] : 0) || (assumed ? 50 / subs.length : 0),
       self: s.score, kids: (((SUB_KIDS[fy] || {})[key] || {})[s.code] || null) && SUB_KIDS[fy][key][s.code].map(function (k) { return { code: k[0], name: k[1], weight: k[2], self: null }; }),
       levels: Object.keys(byLv).sort().map(function (k) { return byLv[k]; }).slice(0, 5) };
   });
