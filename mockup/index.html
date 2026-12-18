@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-17.5">
+<meta name="cbe-build" content="2026-12-18.1">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -1694,8 +1694,9 @@ function wfOf(I) {
 // wf keys a กปม. action applies to: the parts in state `from` (every part when none is)
 function actKeys(I, from) {
   if (I.parts.length < 2) return [I.code];
-  var ks = I.parts.filter(function (p) { return partWf(I, p.key) === from; }).map(function (p) { return wfKey(I, p.key); });
-  return ks.length ? ks : I.parts.map(function (p) { return wfKey(I, p.key); });
+  var mine = function (p) { return isAudit() && isSelfRv(I.code, p.key); }; // a reviewer who reports SM acts on CM only
+  var ks = I.parts.filter(function (p) { return partWf(I, p.key) === from && !mine(p); }).map(function (p) { return wfKey(I, p.key); });
+  return ks.length ? ks : I.parts.filter(function (p) { return !mine(p); }).map(function (p) { return wfKey(I, p.key); });
 }
 /* ---------- review helpers: snapshots for "what changed since", plan follow-up, review marks, comment bank ---------- */
 function snapRep(s, L) { return { at: Date.now(), t: thDate(new Date()), n: String(L.narrative || '').slice(0, 6000), mr: L.mr.map(function (m) { return [!!m.has, String(m.evidence || '').slice(0, 300)]; }) }; }
@@ -1958,7 +1959,7 @@ function setYear(fy) {
 function curMonth() { return (new Date().getMonth() + 3) % 12; } // ต.ค. = 0
 function aiRun(I) {
   if (!API) return toast('AI ช่วยตรวจใช้ได้ในระบบจริงเท่านั้น', 'info');
-  var todo = []; I.subs.forEach(function (s) { s.levels.forEach(function (L) { if ((L.narrative || L.gapNote) && !aiFresh(s, L)) todo.push(aiInput(s, L)); }); });
+  var todo = []; I.subs.forEach(function (s) { if (isSelfRv(I.code, s.part)) return; s.levels.forEach(function (L) { if ((L.narrative || L.gapNote) && !aiFresh(s, L)) todo.push(aiInput(s, L)); }); });
   if (!todo.length) return toast('ระดับที่มีเนื้อหาตรวจด้วย AI ครบแล้ว · จะตรวจใหม่เมื่อผู้รายงานแก้ไข', 'info');
   S.aiRun = { done: 0, total: todo.length }; render();
   var found = 0, stop = function (msg, kind) { S.aiRun = null; delete RUNS[I.code]; render(); toast(msg, kind); };
@@ -1989,7 +1990,10 @@ var U = store('user');
 if (U && U.ind && !indBy(U.ind)) U = null; // indicator codes changed between mockup versions
 function isAudit() { return U && U.role === 'audit'; }
 // A กปม. who also reports an indicator may not review it (the server refuses too)
-function isSelfRv(code) { return isAudit() && !!U.self && U.self.indexOf(code) >= 0; }
+// Same rule as isSelf in _worker.js: reporting SM blocks reviewing SM only; without a form, any form of the indicator counts
+function isSelfRv(code, part) { return isAudit() && !!U.self && U.self.some(function (x) { return x === code || (x.indexOf(code + '|') === 0 && (!part || x === code + '|' + part)); }); }
+// The review decision is blocked only when every form it would act on is one the reviewer reports
+function rvBlocked(I) { if (I.parts.length < 2) return isSelfRv(I.code); var sub = I.parts.filter(function (p) { return partWf(I, p.key) === 'submitted'; }); return (sub.length ? sub : I.parts).every(function (p) { return isSelfRv(I.code, p.key); }); }
 var SELF_MSG = 'ตัวชี้วัดที่ท่านรายงานเอง ต้องให้ กปม. ท่านอื่นตรวจ';
 function roleItems(cls) {
   if (!API || !U.roles || U.roles.length < 2) return '';
@@ -2494,17 +2498,17 @@ function vReview() {
     return '<div style="display:flex;flex-direction:column;gap:6px">' + chip(SEV[f.sev]) + '<h2 style="font-size:18px">' + esc(R.t) + '</h2><p class="sub" style="margin:0"><span class="code">' + esc(s.label) + (L ? ' ระดับ ' + L.level : '') + '</span> · ' + esc(s.name) + '</p></div>' +
       '<div class="dsec"><h4>' + (R.ai ? 'AI พบ <span class="small warn" style="font-weight:500">· ข้อเสนอจาก AI อาจผิดได้ ตรวจกับรายงานก่อนยืนยัน</span>' : 'ระบบพบ') + '</h4>' + (f.aiTitle ? '<p style="margin:0 0 4px"><b>' + esc(f.aiTitle) + '</b></p>' : '') + '<p style="margin:0">' + esc(f.detail) + '</p><p class="small muted" style="margin:6px 0 0">' + ico('bolt', 13) + ' ' + esc(f.fix || R.fix) + '</p>' +
         (f.note ? '<div class="narr-box" style="margin-top:8px"><span class="small muted">ร่างข้อความถึงผู้รายงานจาก AI</span><br>' + esc(f.note) + '</div><button class="btn sm" style="margin-top:6px" data-act="ai-note" data-fid="' + esc(f.id) + '">' + ico('edit', 14) + 'ใช้เป็นหมายเหตุ</button>' : '') + '</div>' +
-      '<div class="dsec"><div class="fa" style="display:flex;gap:8px;flex-wrap:wrap">' + (isSelfRv(s.uid.split('|')[0]) ? '<p class="small warn" style="margin:0;flex-basis:100%">' + ico('lock', 13) + ' ' + SELF_MSG + '</p>' : '') + '<button class="btn sm' + (tri === 'confirm' ? ' primary' : '') + '"' + (isSelfRv(s.uid.split('|')[0]) ? ' disabled' : '') + ' data-tri="confirm" data-fid="' + esc(f.id) + '" aria-pressed="' + (tri === 'confirm') + '">' + ico('check', 15) + 'ยืนยันเป็นประเด็น <kbd>C</kbd></button>' +
-        '<button class="btn sm"' + (isSelfRv(s.uid.split('|')[0]) ? ' disabled' : '') + ' data-tri="dismiss" data-fid="' + esc(f.id) + '" aria-pressed="' + (tri === 'dismiss') + '">' + ico('undo', 15) + 'ไม่เป็นประเด็น <kbd>D</kbd></button>' +
+      '<div class="dsec"><div class="fa" style="display:flex;gap:8px;flex-wrap:wrap">' + (isSelfRv(s.uid.split('|')[0], s.part) ? '<p class="small warn" style="margin:0;flex-basis:100%">' + ico('lock', 13) + ' ' + SELF_MSG + '</p>' : '') + '<button class="btn sm' + (tri === 'confirm' ? ' primary' : '') + '"' + (isSelfRv(s.uid.split('|')[0], s.part) ? ' disabled' : '') + ' data-tri="confirm" data-fid="' + esc(f.id) + '" aria-pressed="' + (tri === 'confirm') + '">' + ico('check', 15) + 'ยืนยันเป็นประเด็น <kbd>C</kbd></button>' +
+        '<button class="btn sm"' + (isSelfRv(s.uid.split('|')[0], s.part) ? ' disabled' : '') + ' data-tri="dismiss" data-fid="' + esc(f.id) + '" aria-pressed="' + (tri === 'dismiss') + '">' + ico('undo', 15) + 'ไม่เป็นประเด็น <kbd>D</kbd></button>' +
         '<button class="btn sm" data-open="' + s.uid + '|' + (L ? L.level : 1) + '">' + ico('report', 15) + 'เปิดหน้ารายงาน <kbd>O</kbd></button></div>' +
-        '<label class="label" for="tnote">หมายเหตุถึงผู้รายงาน (แนบไปกับการส่งกลับ)</label><textarea id="tnote" data-tnote="' + esc(f.id) + '"' + (isSelfRv(s.uid.split('|')[0]) ? ' disabled' : '') + ' rows="2" placeholder="เช่น แนบรายงานการประชุมครั้งที่ 3/2569 เพิ่ม">' + esc(TRI_NOTE[f.id]) + '</textarea>' + (isSelfRv(s.uid.split('|')[0]) ? '' : snipBar('tnote')) + '</div>' +
+        '<label class="label" for="tnote">หมายเหตุถึงผู้รายงาน (แนบไปกับการส่งกลับ)</label><textarea id="tnote" data-tnote="' + esc(f.id) + '"' + (isSelfRv(s.uid.split('|')[0], s.part) ? ' disabled' : '') + ' rows="2" placeholder="เช่น แนบรายงานการประชุมครั้งที่ 3/2569 เพิ่ม">' + esc(TRI_NOTE[f.id]) + '</textarea>' + (isSelfRv(s.uid.split('|')[0], s.part) ? '' : snipBar('tnote')) + '</div>' +
       '<div class="dsec"><h4>คะแนนประเด็นนี้</h4><div class="scoreline"><div><span>เป้าหมายสิ้นปี</span><b class="num">' + fmt(subScore(s, S.month)) + '</b></div><div><span>หลักฐานรองรับ</span><b class="num">' + subSys(s, S.month) + '</b></div><div><span>น้ำหนัก</span><b class="num">' + fmt(s.weight, s.weight % 1 ? 2 : 0) + '</b></div></div></div>' +
       (L ? '<div class="dsec"><h4>ค่าเกณฑ์ระดับ ' + L.level + '</h4><p class="criteria clamp" style="font-size:13.5px">' + esc(critText(L)) + '</p></div>' +
         repDiff(s, L) + '<div class="dsec"><h4>ผลการดำเนินงานที่ส่งมา</h4>' + (L.narrative ? '<div class="narr-box">' + esc(L.narrative) + '</div>' : '<p class="bad" style="margin:0">ยังไม่มีผลการดำเนินงาน</p>') + '</div>' +
         '<div class="dsec"><h4>หลักฐาน ' + reqDocs(L).filter(function (r) { return r.has; }).length + '/' + reqDocs(L).length + '</h4>' + (L.mr.length ? L.mr.map(function (r) { return '<div class="small" style="display:flex;gap:8px;padding:4px 0"><span class="' + (r.has ? 'ok' : 'bad') + '">' + ico(r.has ? 'check' : 'alert', 15) + '</span><span style="min-width:0">' + esc(r.req.slice(0, 160)) + (r.evidence ? '<br><span class="muted">' + esc(r.evidence.slice(0, 160)) + '</span>' : '') + ((r.files || []).length ? '<br><span class="info">' + ico('clip', 13) + ' ' + r.files.map(function (f) { return esc(f.name); }).join(', ') + '</span>' : '') + '</span></div>'; }).join('') : '<p class="muted small" style="margin:0">ไม่มีรายการ</p>') + '</div>' +
         (L.steps.length ? '<div class="dsec"><h4>ผลสะสมเทียบแผน ณ ' + MONTHS[S.month] + '</h4>' + L.steps.map(function (st) { return '<div class="small" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:4px 0"><span>' + esc(st.name.slice(0, 120)) + '</span><b class="num ' + (cum(st.result, S.month) < cum(st.plan, S.month) ? 'bad' : '') + '">' + cum(st.result, S.month) + ' / ' + cum(st.plan, S.month) + '</b></div>'; }).join('') + '</div>' : '') : '');
   })(sel);
-  var decide = isSelfRv(I.code) ? '<div class="decide glass"><div class="sum">' + ico('lock', 15) + ' ' + SELF_MSG + ' · ดูข้อค้นพบได้อย่างเดียว</div></div>' : FY !== CUR_FY ? '<div class="decide glass"><div class="sum">' + ico('lock', 15) + ' ปีบัญชี ' + FY + ' ปิดรอบแล้ว · ดูข้อค้นพบได้อย่างเดียว</div></div>' : w === 'submitted'
+  var decide = rvBlocked(I) ? '<div class="decide glass"><div class="sum">' + ico('lock', 15) + ' ' + SELF_MSG + ' · ดูข้อค้นพบได้อย่างเดียว</div></div>' : FY !== CUR_FY ? '<div class="decide glass"><div class="sum">' + ico('lock', 15) + ' ปีบัญชี ' + FY + ' ปิดรอบแล้ว · ดูข้อค้นพบได้อย่างเดียว</div></div>' : w === 'submitted'
     ? '<div class="decide glass"><div class="sum"><b>ยืนยันแล้ว ' + conf.length + ' ประเด็น</b> · ' + (conf.filter(function (f) { return f.sev === 'critical'; }).length) + ' ต้องแก้ไข<br><span class="muted small">ส่งกลับจะแนบรายการที่ยืนยันให้ผู้รายงานอัตโนมัติ</span></div>' +
       '<button class="btn danger" data-act="return-findings"' + (conf.length ? '' : ' disabled') + '>' + ico('undo', 16) + 'ส่งกลับพร้อมข้อค้นพบ</button><button class="btn ok" data-act="approve-rv">' + ico('shield', 16) + 'อนุมัติผล</button></div>' +
       (S.approveWarn ? '<div class="return-box"><b class="bad">ยังมีประเด็น "ต้องแก้ไข" ที่ยืนยันแล้ว ' + conf.filter(function (f) { return f.sev === 'critical'; }).length + ' รายการ</b><span>อนุมัติทั้งที่ยังมีประเด็นค้าง?</span><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn sm" data-act="cancel-approve">ยกเลิก</button><button class="btn sm primary" data-act="force-approve">อนุมัติ</button></div></div>' : '')
@@ -2516,7 +2520,7 @@ function vReview() {
       '<button class="btn sm" data-act="keys" aria-pressed="' + !!S.keysHelp + '"><kbd>?</kbd> คีย์ลัด</button></div>' + keys +
     '<div class="rv3"><nav class="pane glass" aria-label="ตัวชี้วัดที่ส่งมาตรวจ"><div class="pane-h"><b class="small muted">ตัวชี้วัด</b></div><div class="pane-b qlist">' + queue + '</div></nav>' +
       '<div class="pane glass"><div class="pane-h"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div style="min-width:0"><b>' + I.no + ' · ' + esc(I.label) + '</b> <span class="small muted">' + esc(WF[w].t) + '</span><div class="small muted">ตรวจล่าสุด ' + esc(run.at) + ' · ไม่มีประเด็นต้องแก้ ' + pct(res.ready) + ' ของระดับที่รายงาน</div></div>' +
-          (FY === CUR_FY && !isSelfRv(I.code) ? '<button class="btn sm" data-act="ai-run"' + (S.aiRun ? ' disabled' : '') + ' title="ให้ AI อ่านผลการดำเนินงาน หลักฐาน และผลตามแผน GAP ของระดับที่มีเนื้อหา">' + (S.aiRun ? '<span class="spin" aria-hidden="true"></span>AI ตรวจ ' + S.aiRun.done + '/' + S.aiRun.total : ico('bolt', 15) + 'AI ช่วยตรวจ') + '</button>' : '') +
+          (FY === CUR_FY && !I.parts.every(function (p) { return isSelfRv(I.code, p.key); }) ? '<button class="btn sm" data-act="ai-run"' + (S.aiRun ? ' disabled' : '') + ' title="ให้ AI อ่านผลการดำเนินงาน หลักฐาน และผลตามแผน GAP ของระดับที่มีเนื้อหา">' + (S.aiRun ? '<span class="spin" aria-hidden="true"></span>AI ตรวจ ' + S.aiRun.done + '/' + S.aiRun.total : ico('bolt', 15) + 'AI ช่วยตรวจ') + '</button>' : '') +
           '<button class="icon-btn" data-act="rerun" aria-label="ตรวจเบื้องต้นอีกครั้ง" title="ตรวจเบื้องต้นอีกครั้ง (R)"' + (S.running ? ' disabled' : '') + '>' + ico('bolt') + '</button></div>' + sevSeg + ruleSel +
           '<span class="small muted">แสดง ' + list.length + ' · คัดกรองแล้ว ' + triaged + '/' + res.findings.length + (aiUsage() ? ' · AI วันนี้ใช้โควตา ' + Math.min(100, Math.round(aiUsage().n / aiUsage().limit * 100)) + '%' : '') + '</span></div><div class="pane-b" role="listbox" aria-label="ข้อค้นพบ" id="flist">' + rowsHtml + '</div></div>' +
       '<div class="pane glass"><div class="pane-b" style="padding:18px 20px" id="fdetail">' + detail + '</div></div></div>' +
@@ -2568,7 +2572,7 @@ function vPlanReview() {
   var cnt = { all: items.length, flag: items.filter(function (x) { return x.f.length; }).length, fb: items.filter(function (x) { return x.fb; }).length, todo: items.filter(function (x) { return !x.mark; }).length, wait: items.filter(function (x) { return x.fu === 'wait'; }).length };
   var shown = items.filter(function (x) { return pf === 'all' || (pf === 'flag' ? x.f.length : pf === 'todo' ? !x.mark : pf === 'wait' ? x.fu === 'wait' : x.fb); });
   if (!S.pfl || !items.some(function (x) { return x.k === S.pfl; })) S.pfl = (shown[0] || items[0] || {}).k || null;
-  var sel = items.filter(function (x) { return x.k === S.pfl; })[0], sent = PFS[I.code + '|' + part], nw = pfNew(I, part), self = isSelfRv(I.code);
+  var sel = items.filter(function (x) { return x.k === S.pfl; })[0], sent = PFS[I.code + '|' + part], nw = pfNew(I, part), self = isSelfRv(I.code, part);
   var list = shown.length ? shown.map(function (x) {
     return '<button class="frow" data-pfl="' + esc(x.k) + '" role="option" aria-selected="' + (x.k === S.pfl) + '"><span class="dot ' + (x.f.some(function (f) { return PF_FLAG[f].c === 'bad'; }) ? 'critical' : x.f.length ? 'warning' : 'info') + '"></span><span style="min-width:0"><span class="t">' + esc(x.s.label) + ' ระดับ ' + x.L.level + '</span>' +
       '<span class="small muted">' + (x.f.length ? x.f.map(function (f) { return PF_FLAG[f].t; }).join(' · ') : 'ไม่มีข้อสังเกตอัตโนมัติ') + '</span>' + (x.mark === 'fix' || x.fu ? '<span class="pr-tags">' + (x.mark === 'fix' ? chip(PRV_T.fix) : '') + (x.fu ? chip(PF_FOLLOW[x.fu]) : '') + '</span>' : '') + '</span><span class="mk">' + (x.fb ? '<span class="' + (sent && x.fb.at <= sent.at ? 'ok' : 'warn') + '" title="' + (sent && x.fb.at <= sent.at ? 'ส่งแล้ว' : 'ร่าง ยังไม่ส่ง') + '">' + ico('edit', 15) + '</span>' : '') + '</span></button>';
@@ -2686,7 +2690,7 @@ function vInd(I) {
   var acts = '';
   if (FY !== CUR_FY) acts = chip({ t: 'ปิดรอบแล้ว · ดูอย่างเดียว', c: 'mute', i: 'lock' });
   else if (U.role === 'reporter') acts = ed ? '' : '<span class="chip info">' + ico('lock') + 'ล็อกระหว่างตรวจ</span>';
-  else if (isSelfRv(I.code)) acts = chip({ t: SELF_MSG, c: 'mute', i: 'lock' });
+  else if (rvBlocked(I)) acts = chip({ t: SELF_MSG, c: 'mute', i: 'lock' });
   else if (isAudit()) acts = w === 'submitted' ? '<button class="btn danger" data-act="ask-return">' + ico('undo', 16) + 'ส่งกลับแก้ไข</button><button class="btn ok" data-wf="approved">' + ico('shield', 16) + 'อนุมัติผล</button>'
     : w === 'approved' ? '<button class="btn" data-wf="draft">' + ico('undo', 16) + 'ปลดล็อก</button>' : '<span class="chip mute">' + ico('clock') + 'รอผู้รายงานส่งตรวจ</span>';
   var rep = U.role === 'reporter', ov = rep ? 'score' : 'dash';
@@ -3101,7 +3105,7 @@ function vReport(I) {
     : '<div class="empty" style="padding:12px">ไม่มีรายการ Minimum Requirement</div>') + '</div>';
   else if (sx.g === 'a') body = '<div class="panel-head" style="margin-bottom:8px"><p class="sub" style="margin:0">เรียบเรียงตามค่าเกณฑ์ เพื่อนำไปกรอกในระบบ SEAM</p><button class="btn sm" data-act="copy">คัดลอก</button></div>' +
       '<label class="sr" for="narr">ผลการดำเนินงาน</label><textarea id="narr" data-f="narrative" rows="9" placeholder="สิ่งที่ดำเนินการ ผลลัพธ์ และเอกสารอ้างอิง"' + dis + '>' + esc(L.narrative) + '</textarea>' + writePanel(s, L, ed) + guidePanel(s, L, ed) +
-      (aud || L.remark ? '<label class="label" for="rmk">ข้อสังเกต กปม.</label><textarea id="rmk" data-f="remark" rows="3" placeholder="เขียนข้อสังเกตถึงผู้รายงาน"' + (aud && !isSelfRv(I.code) ? '' : ' disabled') + '>' + esc(L.remark) + '</textarea>' : '');
+      (aud || L.remark ? '<label class="label" for="rmk">ข้อสังเกต กปม.</label><textarea id="rmk" data-f="remark" rows="3" placeholder="เขียนข้อสังเกตถึงผู้รายงาน"' + (aud && !isSelfRv(I.code, s.part) ? '' : ' disabled') + '>' + esc(L.remark) + '</textarea>' : '');
   else if (sx.n === 1) body = gapBox(L) +
       '<label class="label">แนวทางปรับปรุง / กิจกรรม</label>' + ((L.action || '').trim() ? '<p class="act-ro">' + esc(L.action) + '</p>' : '<p class="small muted" style="margin:0">ยังไม่ระบุแนวทางปรับปรุง · กำหนดได้ที่หน้าแผนปรับปรุง GAP</p>') +
       spList(s, L, 'gs', ed, false);
@@ -3184,7 +3188,7 @@ function stepChecks(stp, n, m) {
 function unlockBar(s, L, m) {
   var k = lvKey(s, L), open = !!UNLOCK[k], hasPast = m > 0 && L.steps.some(function (st) { return cum(st.result, m - 1) > 0; });
   if (FY !== CUR_FY || (!hasPast && !open)) return '';
-  if (isAudit() && !isSelfRv(s.uid.split('|')[0])) return '<div class="unlockbar' + (open ? ' on' : '') + '">' + ico(open ? 'undo' : 'lock', 16) + '<span>' + (open ? 'ปลดล็อกแล้ว · ผู้รายงานแก้ยอดของเดือนก่อนหน้าได้จนกว่าจะส่งตรวจครั้งถัดไป' : 'ผลของเดือนก่อนหน้าล็อกอยู่') + '</span>' +
+  if (isAudit() && !isSelfRv(s.uid.split('|')[0], s.part)) return '<div class="unlockbar' + (open ? ' on' : '') + '">' + ico(open ? 'undo' : 'lock', 16) + '<span>' + (open ? 'ปลดล็อกแล้ว · ผู้รายงานแก้ยอดของเดือนก่อนหน้าได้จนกว่าจะส่งตรวจครั้งถัดไป' : 'ผลของเดือนก่อนหน้าล็อกอยู่') + '</span>' +
     '<button class="btn sm' + (open ? '' : ' primary') + '" data-act="' + (open ? 'relock-lv' : 'unlock-lv') + '">' + (open ? 'ล็อกกลับ' : 'ปลดล็อกให้แก้ย้อนหลัง') + '</button></div>';
   return open ? '<div class="unlockbar on">' + ico('undo', 16) + '<span><b>กปม. ปลดล็อกให้แก้ย้อนหลัง</b> · กรอกยอดสะสมที่ถูกต้องได้แม้ต่ำกว่าเดิม ระบบจะหักออกจากเดือนล่าสุดก่อน</span></div>' : '';
 }
@@ -3693,7 +3697,7 @@ document.addEventListener('click', function (e) {
   if (d.prv) { S.prv = d.prv; S.pfl = null; return render(); }
   if (d.prp) { S.prp = d.prp; S.pfl = null; return render(); }
   if (d.pff) { S.pff = d.pff; S.pfl = null; return render(); }
-  if (d.pfl) { S.pfl = d.pfl; if (isAudit() && FY === CUR_FY && !PRV[d.pfl] && !isSelfRv(d.pfl.split('|')[0])) { PRV[d.pfl] = { s: 'seen', at: Date.now() }; store('prv' + FY, PRV); } return render(); }
+  if (d.pfl) { S.pfl = d.pfl; if (isAudit() && FY === CUR_FY && !PRV[d.pfl] && !isSelfRv(d.pfl.split('|')[0], d.pfl.split('|')[1])) { PRV[d.pfl] = { s: 'seen', at: Date.now() }; store('prv' + FY, PRV); } return render(); }
   if (d.act === 'pf-send') return pfSend(d.part);
   if (d.act === 'pai-run') return planAiRun();
   if (/^snip-/.test(d.act || '')) return snipAct(d);
@@ -3991,7 +3995,7 @@ document.addEventListener('keydown', function (e) {
 function openRv(code) { S.view = 'review'; S.ind = null; S.rv = code; S.rule = ''; S.rpart = ''; S.sev = 'all'; S.fid = null; S.approveWarn = false; document.body.classList.remove('nav-open'); render(); }
 // Marking a finding moves to the next one, like an inbox
 function triage(fid, kind) {
-  if (isSelfRv(fid.split('|')[1])) return toast(SELF_MSG, 'lock');
+  if (isSelfRv(fid.split('|')[1], fid.split('|')[2])) return toast(SELF_MSG, 'lock');
   if (FY !== CUR_FY) return toast('ปีบัญชี ' + FY + ' ปิดรอบแล้ว แก้ไขไม่ได้', 'lock');
   var set = TRI[fid] !== kind;
   TRI[fid] = set ? kind : undefined; store('tri' + FY, TRI);

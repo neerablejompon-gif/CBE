@@ -323,10 +323,12 @@ const roleLabel = x => x.role === 'audit' ? 'กปม.' : x.role === 'exec' ? '
 // The role in use for this session; `self` lists indicators the person reports, which they may not review as กปม.
 function asRole(u, r) {
   const i = Number.isInteger(r) && r >= 0 && r < u.roles.length ? r : 0;
-  return Object.assign({}, u, u.roles[i], { r: i, self: [...new Set(u.roles.filter(x => x.role === 'reporter').map(x => x.ind))] });
+  return Object.assign({}, u, u.roles[i], { r: i, self: [...new Set(u.roles.filter(x => x.role === 'reporter').map(x => x.part ? x.ind + '|' + x.part : x.ind))] });
 }
 const SELF_MSG = 'ตัวชี้วัดที่ท่านรายงานเอง ต้องให้ กปม. ท่านอื่นตรวจ';
-const isSelf = (u, ind) => u.role === 'audit' && (u.self || []).includes(ind);
+// self holds what the person reports: a whole indicator ("RM") or one form ("SCM|SM"). Reporting SM blocks reviewing SM, not CM.
+// Without a form (e.g. a key for the whole SCM) any form the person reports counts, to stay on the safe side.
+const isSelf = (u, ind, part) => u.role === 'audit' && (u.self || []).some(x => x === ind || (x.startsWith(ind + '|') && (!part || x === ind + '|' + part)));
 // A user removed from the "users" tab loses access within a minute (system() cache), even with a valid cookie
 // allowMust: the few calls a user may make before replacing the default password (boot, archive files, change itself)
 async function me(req, env, allowMust) {
@@ -492,7 +494,7 @@ async function check(env, fy, u, st, op) {
   const audit = u.role === 'audit', reporter = u.role === 'reporter';
   if (op.s === 'patch') {
     // กปม. writes only the remark: keep everything else as the reporter saved it
-    if (audit && isSelf(u, op.k.split('|')[0])) fail(403, SELF_MSG);
+    if (audit && isSelf(u, ...op.k.split('|').slice(0, 2))) fail(403, SELF_MSG);
     if (audit && !op.k.endsWith('|self')) { op.v = Object.assign({}, st.patch[op.k] || {}, { remark: String((op.v || {}).remark || '').slice(0, 5000) }); return; }
     if (!own(u, op.k)) fail(403, 'แก้ไขได้เฉพาะส่วนที่รับผิดชอบ');
     if (!editable(st, u)) fail(409, 'รายงานนี้ส่งตรวจแล้ว แก้ไขได้เมื่อ กปม. ส่งกลับ');
@@ -517,7 +519,7 @@ async function check(env, fy, u, st, op) {
     if (op.v && Array.isArray(op.v.gs) && planClosed(st, 'gap', op.k.split('|')[1]) && plans(op.v.gs) !== plans(prev.gs || (Array.isArray(prev.gapPlan) && prev.gapPlan.some(Number) ? [{ p: prev.gapPlan }] : []))) fail(409, 'ปิดรับการแก้ไขแผนปรับปรุง GAP แล้ว');
   } else if (op.s === 'ai') {
     fail(403, 'ผล AI บันทึกโดยระบบเท่านั้น');
-  } else if (audit && (op.s === 'wf' ? isSelf(u, op.k.split('|')[0]) : op.s === 'wfnote' ? isSelf(u, op.k.split(':')[0].split('|')[0]) : op.s === 'tri' || op.s === 'trinote' ? isSelf(u, op.k.split('|')[1]) : op.s === 'pfb' || op.s === 'pfsent' || op.s === 'prv' ? isSelf(u, op.k.split('|')[0]) : op.s === 'snap' ? isSelf(u, op.k.split('|')[1]) : op.s === 'unlock' ? isSelf(u, op.k.split('|')[0]) : false)) {
+  } else if (audit && (op.s === 'wf' ? isSelf(u, ...op.k.split('|').slice(0, 2)) : op.s === 'wfnote' ? isSelf(u, ...op.k.split(':')[0].split('|').slice(0, 2)) : op.s === 'tri' || op.s === 'trinote' ? isSelf(u, ...op.k.split('|').slice(1, 3)) : op.s === 'pfb' || op.s === 'pfsent' || op.s === 'prv' ? isSelf(u, ...op.k.split('|').slice(0, 2)) : op.s === 'snap' ? isSelf(u, ...op.k.split('|').slice(1, 3)) : op.s === 'unlock' ? isSelf(u, ...op.k.split('|').slice(0, 2)) : false)) {
     fail(403, SELF_MSG);
   } else if (op.s === 'wf') {
     if (audit ? !WF.includes(op.v) : !(reporter && op.k === wfKeyOf(u.ind, u.part) && op.v === 'submitted' && editable(st, u))) fail(403, 'ไม่มีสิทธิ์เปลี่ยนสถานะรายงานนี้');
@@ -690,7 +692,7 @@ async function aiCheck(req, env, fy, ctx) {
   const model = env.AI_MODEL || AI_DEFAULT, limit = +env.AI_DAILY_NEURONS || 8000, day = new Date().toISOString().slice(0, 10), ukey = 'usage|' + day; // free quota resets 00:00 UTC
   // one level per request: a Thai level takes ~5–20 s and long requests are cut by the platform
   const list = (Array.isArray(body.items) ? body.items : []).slice(0, 1).map(aiItem).filter(x => AI_KEY.test(x.k));
-  if (list.some(x => isSelf(u, x.k.split('|')[0]))) fail(403, SELF_MSG);
+  if (list.some(x => isSelf(u, ...x.k.split('|').slice(0, 2)))) fail(403, SELF_MSG);
   const { st, at } = await loadState(env, fy), ops = [], results = {};
   const before = (st.ai[ukey] || {}).n || 0;
   let used = before, quota = false;
@@ -760,7 +762,7 @@ async function aiPlan(req, env, fy, ctx) {
   if (+body.fy !== fy) fail(409, 'ตรวจได้เฉพาะปีบัญชีปัจจุบัน');
   const x = planItem(body.item);
   if (!AI_KEY.test(x.k)) fail(400, 'คำขอไม่ถูกต้อง');
-  if (isSelf(u, x.k.split('|')[0])) fail(403, SELF_MSG);
+  if (isSelf(u, ...x.k.split('|').slice(0, 2))) fail(403, SELF_MSG);
   const model = env.AI_MODEL || AI_DEFAULT, limit = +env.AI_DAILY_NEURONS || 8000, day = new Date().toISOString().slice(0, 10), ukey = 'usage|' + day, key = 'P|' + x.k;
   const { st, at } = await loadState(env, fy), sig = planSig(x), old = st.ai[key], before = (st.ai[ukey] || {}).n || 0;
   if (old && old.sig === sig && !old.err && !body.force) return { result: old, used: before, limit, day, cached: true };
