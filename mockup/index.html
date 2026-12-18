@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-18.2">
+<meta name="cbe-build" content="2026-12-18.3">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -584,6 +584,8 @@ th { font-size: 12.5px; }
 .meta-line b { color: var(--ink); font-weight: 600; }
 
 /* report: one step at a time + sticky save bar */
+.crit-more { background: none; border: 0; padding: 6px 0 0; color: var(--primary); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.crit-more:hover { text-decoration: underline; }
 .criteria.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .linkbtn { border: 0; background: none; padding: 6px 0 0; color: var(--primary); font-weight: 600; font-size: 13.5px; cursor: pointer; }
 .stepper { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 20px; }
@@ -2503,7 +2505,7 @@ function vReview() {
         '<button class="btn sm" data-open="' + s.uid + '|' + (L ? L.level : 1) + '">' + ico('report', 15) + 'เปิดหน้ารายงาน <kbd>O</kbd></button></div>' +
         '<label class="label" for="tnote">หมายเหตุถึงผู้รายงาน (แนบไปกับการส่งกลับ)</label><textarea id="tnote" data-tnote="' + esc(f.id) + '"' + (isSelfRv(s.uid.split('|')[0], s.part) ? ' disabled' : '') + ' rows="2" placeholder="เช่น แนบรายงานการประชุมครั้งที่ 3/2569 เพิ่ม">' + esc(TRI_NOTE[f.id]) + '</textarea>' + (isSelfRv(s.uid.split('|')[0], s.part) ? '' : snipBar('tnote')) + '</div>' +
       '<div class="dsec"><h4>คะแนนประเด็นนี้</h4><div class="scoreline"><div><span>เป้าหมายสิ้นปี</span><b class="num">' + fmt(subScore(s, S.month)) + '</b></div><div><span>หลักฐานรองรับ</span><b class="num">' + subSys(s, S.month) + '</b></div><div><span>น้ำหนัก</span><b class="num">' + fmt(s.weight, s.weight % 1 ? 2 : 0) + '</b></div></div></div>' +
-      (L ? '<div class="dsec"><h4>ค่าเกณฑ์ระดับ ' + L.level + '</h4><p class="criteria clamp" style="font-size:13.5px">' + esc(critText(L)) + '</p></div>' +
+      (L ? '<div class="dsec"><h4>ค่าเกณฑ์ระดับ ' + L.level + '</h4>' + critBox(L) + '</div>' +
         repDiff(s, L) + '<div class="dsec"><h4>ผลการดำเนินงานที่ส่งมา</h4>' + (L.narrative ? '<div class="narr-box">' + esc(L.narrative) + '</div>' : '<p class="bad" style="margin:0">ยังไม่มีผลการดำเนินงาน</p>') + '</div>' +
         '<div class="dsec"><h4>หลักฐาน ' + reqDocs(L).filter(function (r) { return r.has; }).length + '/' + reqDocs(L).length + '</h4>' + (L.mr.length ? L.mr.map(function (r) { return '<div class="small" style="display:flex;gap:8px;padding:4px 0"><span class="' + (r.has ? 'ok' : 'bad') + '">' + ico(r.has ? 'check' : 'alert', 15) + '</span><span style="min-width:0">' + esc(r.req.slice(0, 160)) + (r.evidence ? '<br><span class="muted">' + esc(r.evidence.slice(0, 160)) + '</span>' : '') + ((r.files || []).length ? '<br><span class="info">' + ico('clip', 13) + ' ' + r.files.map(function (f) { return esc(f.name); }).join(', ') + '</span>' : '') + '</span></div>'; }).join('') : '<p class="muted small" style="margin:0">ไม่มีรายการ</p>') + '</div>' +
         (L.steps.length ? '<div class="dsec"><h4>ผลสะสมเทียบแผน ณ ' + MONTHS[S.month] + '</h4>' + L.steps.map(function (st) { return '<div class="small" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:4px 0"><span>' + esc(st.name.slice(0, 120)) + '</span><b class="num ' + (cum(st.result, S.month) < cum(st.plan, S.month) ? 'bad' : '') + '">' + cum(st.result, S.month) + ' / ' + cum(st.plan, S.month) + '</b></div>'; }).join('') + '</div>' : '') : '');
@@ -2581,7 +2583,7 @@ function vPlanReview() {
     var L = x.L, fb = x.fb || {}, isSent = x.fb && sent && x.fb.at <= sent.at, dis = self || FY !== CUR_FY ? ' disabled' : '';
     return '<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;gap:6px;flex-wrap:wrap">' + x.f.map(function (f) { return chip(PF_FLAG[f]); }).join('') + '</div><h2 style="font-size:18px">' + esc(x.s.label) + ' ระดับ ' + L.level + '</h2><p class="sub" style="margin:0">' + esc(x.s.name) + '</p></div>' +
       (x.mark || x.fu ? '<div class="dsec pr-mark"><span class="small muted">สถานะ</span>' + (x.mark ? chip(PRV_T[x.mark]) : '') + (x.fu ? chip(PF_FOLLOW[x.fu]) : '') + '<span class="small muted">' + (x.mark === 'fix' ? 'มีข้อเสนอแนะในช่องด้านล่าง' : 'ไม่มีข้อเสนอแนะ') + '</span></div>' : '') +
-      '<div class="dsec"><h4>ค่าเกณฑ์</h4><p class="criteria clamp" style="font-size:13.5px">' + (esc(critText(L)) || '<span class="muted">–</span>') + '</p></div>' + planDiff(x.s, L) +
+      '<div class="dsec"><h4>ค่าเกณฑ์</h4>' + critBox(L) + '</div>' + planDiff(x.s, L) +
       '<div class="dsec"><h4>' + ico('calendar', 15) + ' แผนการดำเนินงาน</h4>' + pfSteps(L.steps, false) + '</div>' +
       '<div class="dsec"><h4>' + ico('trend', 15) + ' แผนปรับปรุง GAP</h4>' + (gapApplies(L) ? (L.gap ? '<p class="small" style="margin:0 0 6px"><b>GAP:</b> ' + esc(L.gap) + '</p>' : '') + ((L.action || '').trim() ? '<p class="small" style="margin:0 0 6px"><b>แนวทาง:</b> ' + esc(L.action) + '</p>' : '') + pfSteps(L.gsteps || [], true) : '<p class="small muted" style="margin:0">ระดับนี้ไม่มี GAP</p>') + '</div>' +
       (self ? '<p class="small warn" style="margin:0">' + ico('lock', 13) + ' ' + SELF_MSG + '</p>' : planAiBox(x, self)) +
@@ -3455,6 +3457,11 @@ function vGap(I) {
 /* ================= action plan: every planned activity of the indicator on a 12-month timeline ================= */
 // Criteria-level filter shared by the action-plan and GAP pages (ทุกระดับ / ระดับ 1–5)
 // A level the form sheet has no criteria text for (e.g. CG 1.1 ระดับ 1/4) still shows, with a note instead of a blank
+function critBox(L) {
+  var t = critText(L), long = t.length > 220 || t.split('\n').length > 3;
+  return '<p class="criteria' + (long && !S.critFull ? ' clamp' : '') + '" style="font-size:13.5px">' + esc(t) + '</p>' +
+    (long ? '<button class="crit-more" data-act="crit-more">' + (S.critFull ? 'ย่อค่าเกณฑ์ ▲' : 'ดูค่าเกณฑ์ทั้งหมด ▼') + '</button>' : '');
+}
 function critText(L) { return (L.criteria || '').trim() || 'ยังไม่มีข้อความค่าเกณฑ์ในแบบฟอร์ม (แจ้ง กปม. 343)'; }
 function lvOff(L) { return S.plv && S.plv !== 'all' && String(L.level) !== S.plv; }
 // Part filter shared by the action-plan and GAP pages (SCM: SM/CM, KMIM: KM/IM); a part reporter starts on their own part
@@ -3753,6 +3760,7 @@ document.addEventListener('click', function (e) {
     var cf = curLv(), pr = d.rmfile.split(':'), rr = cf.L.mr[+pr[0]], gone = rr.files.splice(+pr[1], 1)[0];
     S.rmFile = null; savePatch(cf.s, cf.L); logIt('ลบไฟล์ ' + gone.name + ' ที่ ' + cf.s.label + ' ระดับ ' + cf.L.level); render(); return toast('ลบไฟล์ ' + gone.name + ' แล้ว');
   }
+  if (d.act === 'crit-more') { S.critFull = !S.critFull; return render(); }
   if (d.sfilter) { S.sfilter = d.sfilter; return render(); }
   if (d.pfilter) { S.pfilter = d.pfilter; return render(); }
   if (d.ppart) { S.ppart = d.ppart; return render(); }
