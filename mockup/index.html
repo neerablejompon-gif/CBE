@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-22.4">
+<meta name="cbe-build" content="2026-12-22.5">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -725,6 +725,19 @@ input.sr:focus-visible + .attach { outline: 2px solid var(--primary); outline-of
 .todo-row .ti { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--bad-bg); color: var(--bad); }
 .todo-row .ti.warn { background: var(--warn-bg); color: var(--warn); }
 .todo-row p { margin: 0; font-weight: 600; }
+.tm-sel { appearance: auto; -webkit-appearance: auto; width: calc(100% - 8px); margin: 4px 4px 2px; }
+.tm-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.tm-pills button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--hair); background: var(--field); color: var(--ink-2); font: 500 13.5px var(--font); cursor: pointer; }
+.tm-pills button:hover { border-color: var(--primary); }
+.tm-pills button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+.tm-pills .num { min-width: 20px; padding: 1px 6px; border-radius: 999px; font-size: 11.5px; font-weight: 700; text-align: center; background: var(--mute-bg); color: var(--ink-2); }
+.tm-pills .num.due { background: var(--warn-bg); color: var(--warn); }
+.tm-pills button[aria-pressed="true"] .num { background: #fff; color: var(--primary); }
+.tm-list { max-height: 420px; overflow-y: auto; margin-top: 8px; }
+.tm-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 10px 4px; border: 0; border-top: 1px solid var(--hair); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tm-row:first-child { border-top: 0; } .tm-row:hover { background: var(--primary-soft); }
+.tm-row b { font-size: 13.5px; font-weight: 600; } .tm-row small { display: block; color: var(--ink-3); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 520px) { .tm-row { grid-template-columns: 48px minmax(0, 1fr); } .tm-row .chip { grid-column: 2; justify-self: start; } }
 .locs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .locs button { font: 600 12.5px var(--font); padding: 3px 9px; border-radius: 8px; border: 1px solid var(--hair); background: var(--field); color: var(--primary); cursor: pointer; }
 .locs button:hover { border-color: var(--primary); }
@@ -1879,7 +1892,7 @@ var RULES = {
   R2: { g: 1, sev: 'critical', t: 'ระดับที่อ้างคะแนนยังไม่มีผลการดำเนินงาน', fix: 'เขียนผลการดำเนินงานตามค่าเกณฑ์ของระดับนี้' },
   R3: { g: 2, sev: 'critical', t: 'Minimum Requirement ยังไม่ครบ', fix: 'แนบเอกสารตามที่ สคร. กำหนด แล้วติ๊กว่ามีเอกสาร' },
   R7: { g: 2, sev: 'warning', t: 'ไม่ระบุชื่อไฟล์หลักฐาน', fix: 'ระบุชื่อไฟล์หลักฐานให้ตรงกับเอกสารแนบใน Drive' },
-  R4: { g: 3, sev: 'warning', t: 'ผลสะสมต่ำกว่าแผนสะสม', fix: 'อัปเดตความคืบหน้า (ยอดสะสม) หรือชี้แจงเหตุที่ล่าช้า' },
+  R4: { g: 3, sev: 'warning', t: 'ผลสะสมต่ำกว่าแผนสะสม', fix: 'กรอกผลการดำเนินงานของขั้นตอนที่ถึงกำหนด หรือชี้แจงเหตุที่ล่าช้า' },
   R10: { g: 3, sev: 'warning', t: 'กรอกผลในเดือนที่ยังไม่ถึง', fix: 'ย้ายผลไปเดือนที่ดำเนินการจริง' },
   R5: { g: 4, sev: 'warning', t: 'ผลการดำเนินงานสั้นเกินไป', fix: 'อธิบายสิ่งที่ทำ ผลลัพธ์ และอ้างอิงเอกสารแนบ' },
   R6: { g: 4, sev: 'warning', t: 'เนื้อหาอาจไม่ตอบค่าเกณฑ์', fix: 'ใช้คำสำคัญของค่าเกณฑ์และตอบให้ครบทุกองค์ประกอบ' },
@@ -2777,7 +2790,7 @@ var TODO_KIND = [
   ['ยังมีช่อง 【ระบุ】', 'ยังมีช่อง 【ระบุ】 ในผลการดำเนินงาน', 'แทนที่ข้อความใน 【 】 ด้วยข้อมูลจริงก่อนส่งตรวจ', 'warn', 'edit'],
   ['หลักฐานยังไม่ครบ', 'ยังแนบหลักฐานไม่ครบ', 'ติ๊กเอกสาร Minimum Requirement ที่มีแล้ว และแนบส่วนที่ขาด', 'bad', 'folder'],
   ['ยังไม่มีผลการดำเนินงาน', 'ยังไม่เขียนผลการดำเนินงาน', 'ระดับที่รายงานคะแนนไว้ต้องมีคำอธิบายผล', 'bad', 'report'],
-  ['ผลยังไม่ครบตามแผน', 'ผลยังไม่ครบตามแผน', 'อัปเดตความคืบหน้า (ยอดสะสม) หรือชี้แจงเหตุที่ล่าช้า', 'warn', 'calendar'],
+  ['ผลยังไม่ครบตามแผน', 'ผลยังไม่ครบตามแผน', 'กรอกผลการดำเนินงานของขั้นตอนที่ถึงกำหนด หรือชี้แจงเหตุที่ล่าช้า', 'warn', 'calendar'],
   ['ยังไม่ระบุชื่อหลักฐาน', 'ยังไม่ระบุชื่อไฟล์หลักฐาน', 'ใส่ชื่อไฟล์ให้ตรงกับเอกสารใน Drive', 'warn', 'file'],
   ['ยังไม่มีแผนปรับปรุง GAP', 'มี GAP แต่ยังไม่มีแผนปรับปรุง', 'กำหนดแนวทางและแผนรายเดือนที่หน้าแผนปรับปรุง GAP', 'warn', 'trend'],
   ['ผลตามแผนปรับปรุง GAP ล่าช้า', 'ผลตามแผนปรับปรุง GAP ล่าช้า', 'อัปเดตความคืบหน้าในส่วนรายงานผลตามแผนปรับปรุง GAP', 'warn', 'trend'],
@@ -2805,6 +2818,30 @@ function pfPanel(I) {
     return '<button class="pf-item" data-tab="' + (o.x.p ? 'plan' : 'gap') + '" data-pick="' + esc(o.s.uid) + '|' + o.L.level + '"><span class="code">' + esc(o.s.label) + ' ระดับ ' + o.L.level + '</span><span>' + (o.x.p ? '<b>แผน:</b> ' + esc(o.x.p) : '') + (o.x.p && o.x.g ? '<br>' : '') + (o.x.g ? '<b>GAP:</b> ' + esc(o.x.g) : '') + '</span></button>';
   }).join('') + '</div>';
 }
+/* Work planned for one month: criteria steps and GAP steps with a plan in month i. S.tm = month filter, shared by งานของฉัน and the report page (null = every month) */
+function monthTasks(I, i) {
+  var o = [];
+  I.subs.forEach(function (s) { if (U && U.part && s.part !== U.part) return; s.levels.forEach(function (L) { ['st', 'gs'].forEach(function (kind) {
+    var list = (kind === 'gs' ? L.gsteps : L.steps) || [], own = list.length && txFree(L, kind) != null;
+    list.forEach(function (st, si) {
+      if (!(+st.plan[i] > 0)) return;
+      var txt = String((own ? st.tx : abText(L, kind)) || '').trim();
+      o.push({ s: s, L: L, kind: kind, si: si, st: st, done: !!txt && cum(st.result, i) >= cum(st.plan, i) });
+    });
+  }); }); });
+  return o;
+}
+function monthOpen(I) { return MONTHS.map(function (_, i) { return monthTasks(I, i).filter(function (x) { return !x.done; }).length; }); }
+function monthPanel(I) {
+  var i = S.tm != null ? S.tm : S.month, all = monthTasks(I, i), open = all.filter(function (x) { return !x.done; }), n = monthOpen(I), early = i > S.month, show = S.tmAll ? all : open;
+  return '<div class="panel glass c12"><div class="panel-head"><div><h2>' + ico('calendar', 18) + ' งานที่ต้องรายงานรายเดือน</h2><p class="sub">ขั้นตอนตามค่าเกณฑ์และแผนปรับปรุง GAP ที่มีแผนในเดือนที่เลือก</p></div><button class="btn sm" data-act="tm-all" aria-pressed="' + !!S.tmAll + '">' + (S.tmAll ? 'ดูเฉพาะที่ยังไม่รายงาน' : 'ดูที่รายงานแล้วด้วย') + '</button></div>' +
+    '<div class="tm-pills" role="group" aria-label="กรองเดือน">' + MONTHS.map(function (mm, k) { return '<button data-tm="' + k + '" aria-pressed="' + (k === i) + '" aria-label="' + mm + ' เหลือ ' + n[k] + ' งาน">' + mm + (n[k] ? '<span class="num' + (k <= S.month ? ' due' : '') + '">' + n[k] + '</span>' : '') + '</button>'; }).join('') + '</div>' +
+    '<p class="small muted" style="margin:10px 0 0">แผนเดือน ' + MONTHS[i] + ' ' + all.length + ' งาน · รายงานแล้ว ' + (all.length - open.length) + ' · ' + (early ? 'ยังไม่ถึงกำหนด ' : 'ต้องรายงาน ') + open.length + '</p>' +
+    (show.length ? '<div class="tm-list">' + show.map(function (x) {
+      return '<button class="tm-row" data-open="' + x.s.uid + '|' + x.L.level + (x.kind === 'gs' ? '|gs' : '') + '"><span class="code">' + esc(x.s.label) + '</span><span style="min-width:0"><b>ระดับ ' + x.L.level + ' · ขั้นตอนที่ ' + (x.si + 1) + (x.kind === 'gs' ? ' · แผน GAP' : '') + '</b><small>' + esc((x.st.name || x.s.name || '').replace(/\s+/g, ' ').slice(0, 160)) + '</small></span>' +
+        chip(x.done ? { c: 'ok', i: 'check', t: 'รายงานแล้ว' } : early ? { c: 'mute', i: 'clock', t: 'ยังไม่ถึงกำหนด' } : { c: 'warn', i: 'edit', t: 'ต้องรายงาน' }) + '</button>'; }).join('') + '</div>'
+      : '<div class="empty" style="padding:16px">' + ico(all.length ? 'check' : 'calendar') + (all.length ? 'รายงานครบทุกงานของเดือน ' + MONTHS[i] + ' แล้ว' : 'ไม่มีงานที่มีแผนในเดือน ' + MONTHS[i]) + '</div>') + '</div>';
+}
 function vMyWork(I, c) {
   var m = S.month, w = wfOf(I), ed = canEdit(I), mw = myWork(I, m), od = Math.floor((new Date() - deadline()) / 864e5);
   var who = U.part ? U.part + ' · ' + (I.parts.filter(function (p) { return p.key === U.part; })[0] || {}).name : I.label;
@@ -2830,7 +2867,7 @@ function vMyWork(I, c) {
       '<div class="meta-line"><span>ครบกำหนด <b>' + thDate(deadline()) + '</b></span>' + (od > 0 ? '<span class="chip bad">' + ico('clock') + 'เลยกำหนด ' + od + ' วัน</span>' : '<span>อีก <b>' + (-od) + '</b> วัน</span>') + chip(WF[w]) + '</div>' +
       '<div class="bar ' + (mw.ready === mw.subs.length ? 'ok' : '') + '"><span style="width:' + (mw.subs.length ? mw.ready / mw.subs.length * 100 : 0) + '%"></span></div>' +
       '<span class="small muted">พร้อมส่ง <b class="num" style="color:var(--ink)">' + mw.ready + '</b> จาก ' + mw.subs.length + ' ประเด็น</span></div><div class="acts">' + acts + '</div></div>' +
-    pfPanel(I) + '<div class="grid"><div class="panel glass c7"><div class="panel-head"><div><h2>สิ่งที่ต้องทำ</h2><p class="sub">เฉพาะระดับที่รายงานคะแนนไว้ · กดรหัสเพื่อไปแก้ตรงจุด</p></div></div>' +
+    pfPanel(I) + '<div class="grid">' + monthPanel(I) + '<div class="panel glass c7"><div class="panel-head"><div><h2>สิ่งที่ต้องทำ</h2><p class="sub">เฉพาะระดับที่รายงานคะแนนไว้ · กดรหัสเพื่อไปแก้ตรงจุด</p></div></div>' +
         (rows ? '<div class="todo">' + rows + '</div>' : '<div class="empty">' + ico('check') + 'ทุกประเด็นพร้อมส่งแล้ว</div>') + '</div>' +
       '<div class="panel glass c5"><div class="panel-head"><div><h2>ความพร้อมรายหัวข้อ</h2><p class="sub">ประเด็นที่พร้อมส่ง / ทั้งหมด</p></div></div>' + topics + '</div></div>';
 }
@@ -3131,15 +3168,19 @@ function vReport(I) {
   var m = S.month, s = curSub(I), L = s.levels[Math.min(S.level, s.levels.length - 1)], ed = canEdit(I, s), aud = isAudit();
   var pc = indCalc(I, m).parts, lastPart = null, mw = myWork(I, m);
   var dis = ed ? '' : ' disabled', st = STATUS[lvStatus(L, m)], sc = subScore(s, m), sys = subSys(s, m);
-  var sf = S.sfilter || (U.role === 'reporter' ? 'todo' : 'all'), todoN = Object.keys(mw.bad).length;
-  var list = '<div class="seg" role="group" aria-label="กรองประเด็น" style="margin:4px 4px 6px;display:flex"><button data-sfilter="todo" aria-pressed="' + (sf === 'todo') + '" style="flex:1">ยังไม่เสร็จ ' + todoN + '</button><button data-sfilter="all" aria-pressed="' + (sf === 'all') + '" style="flex:1">ทั้งหมด ' + I.subs.length + '</button></div>' + I.topics.map(function (t) {
-    var shown = t.subs.filter(function (x) { return sf === 'all' || mw.bad[x.uid] || x === s; });
+  var sf = S.sfilter || (U.role === 'reporter' ? 'todo' : 'all'), tm = S.tm != null ? monthTasks(I, S.tm) : null, bad = mw.bad, inM = null;
+  if (tm) { bad = {}; inM = {}; tm.forEach(function (x) { inM[x.s.uid] = 1; if (!x.done) bad[x.s.uid] = 1; }); }
+  var todoN = Object.keys(bad).length, tn = monthOpen(I);
+  var list = '<label class="sr" for="tmSel">กรองเดือนที่มีแผน</label><select class="input tm-sel" id="tmSel"><option value="">งานทุกเดือน</option>' + MONTHS.map(function (mm, k) { return '<option value="' + k + '"' + (S.tm === k ? ' selected' : '') + '>แผนเดือน ' + mm + (tn[k] ? ' · เหลือ ' + tn[k] + ' งาน' : '') + '</option>'; }).join('') + '</select>' +
+    '<div class="seg" role="group" aria-label="กรองประเด็น" style="margin:4px 4px 6px;display:flex"><button data-sfilter="todo" aria-pressed="' + (sf === 'todo') + '" style="flex:1">ยังไม่เสร็จ ' + todoN + '</button><button data-sfilter="all" aria-pressed="' + (sf === 'all') + '" style="flex:1">ทั้งหมด ' + (inM ? Object.keys(inM).length : I.subs.length) + '</button></div>' + (inM && !Object.keys(sf === 'all' ? inM : bad).length ? '<p class="small muted" style="margin:8px 10px">' + (tm.length ? 'รายงานครบทุกงานของเดือน ' : 'ไม่มีงานที่มีแผนในเดือน ') + MONTHS[S.tm] + (tm.length ? ' แล้ว' : '') + '</p>' : '') + I.topics.map(function (t) {
+    var shown = t.subs.filter(function (x) { return (sf === 'all' ? !inM || inM[x.uid] : bad[x.uid]) || x === s; });
     if (!shown.length) return '';
     var ph = '';
     if (I.parts.length > 1 && t.part !== lastPart) { lastPart = t.part; var pp = pc.filter(function (x) { return x.p.key === t.part; })[0]; ph = '<div class="plabel"><span>' + t.part + ' · ' + esc(pp.p.name) + '</span><span class="num">' + fmt(pp.score) + (U.part && U.part !== t.part ? ' ' + ico('lock', 13) : '') + '</span></div>'; }
     return ph + '<div class="sgroup">' + (I.parts.length > 1 ? t.part + ' ' : '') + t.no + ' · ' + esc(t.name) + '</div>' + shown.map(function (x) {
       var i = I.subs.indexOf(x);
-      return '<button class="sitem" data-sub="' + i + '"' + (x === s ? ' aria-current="true"' : '') + '><span class="code">' + esc(x.label) + '</span><span style="min-width:0"><span class="nm">' + esc(x.name) + '</span><span class="dots">' + x.levels.map(function (l) { return '<i class="' + STATUS[lvStatus(l, m)].c + '"></i>'; }).join('') + '</span></span></button>';
+      return '<button class="sitem" data-sub="' + i + '"' + (x === s ? ' aria-current="true"' : '') + '><span class="code">' + esc(x.label) + '</span><span style="min-width:0"><span class="nm">' + esc(x.name) + '</span><span class="dots">' + x.levels.map(function (l) { return '<i class="' + STATUS[lvStatus(l, m)].c + '"></i>'; }).join('') + '</span>' +
+        (tm && inM[x.uid] ? '<small class="muted">ระดับ ' + tm.filter(function (y) { return y.s === x; }).map(function (y) { return y.L.level; }).filter(function (v, k, a) { return a.indexOf(v) === k; }).join(', ') + '</small>' : '') + '</span></button>';
     }).join('');
   }).join('');
   var lvTabs = '<div class="levels" role="tablist" aria-label="ระดับเกณฑ์">' + s.levels.map(function (l, i) {
@@ -3794,9 +3835,10 @@ function stepNav(dir) {
     if (S.step < nst - 1) S.step++;
     else if (li < s.levels.length - 1) { S.level = li + 1; S.step = 0; }
     else {
-      var mw = myWork(I, S.month), i = I.subs.indexOf(s), nx = -1;
-      for (var k = 1; k <= I.subs.length && nx < 0; k++) { var c = I.subs[(i + k) % I.subs.length]; if (U.role !== 'reporter' || mw.bad[c.uid]) nx = I.subs.indexOf(c); }
-      if (nx < 0) { toast('ทุกประเด็นพร้อมส่งแล้ว'); return; }
+      var mw = S.tm != null ? { bad: {} } : myWork(I, S.month), i = I.subs.indexOf(s), nx = -1;
+      if (S.tm != null) monthTasks(I, S.tm).forEach(function (x) { if (!x.done) mw.bad[x.s.uid] = 1; });
+      for (var k = 1; k <= I.subs.length && nx < 0; k++) { var c = I.subs[(i + k) % I.subs.length]; if ((U.role !== 'reporter' && S.tm == null) || mw.bad[c.uid]) nx = I.subs.indexOf(c); }
+      if (nx < 0) { toast(S.tm != null ? 'รายงานครบทุกงานของเดือน ' + MONTHS[S.tm] + ' แล้ว' : 'ทุกประเด็นพร้อมส่งแล้ว'); return; }
       S.sub = nx; S.level = 0; S.step = null;
     }
   } else if (S.step > 0) S.step--;
@@ -3926,7 +3968,9 @@ document.addEventListener('click', function (e) {
   }
   if (d.act === 'cancel-approve') { S.approveWarn = false; return render(); }
   if (d.ind) return openInd(d.ind);
-  if (d.open) { var q = d.open.split('|'); return openUid(q.slice(0, 3).join('|'), q[3]); }
+  if (d.open) { var q = d.open.split('|'); openUid(q.slice(0, 3).join('|'), q[3]); if (q[4] === 'gs') { S.step = stepState(curLv().L, S.month).findIndex(function (x) { return x.g === 'b'; }); render(); } return; }
+  if (d.tm != null) { S.tm = +d.tm; return render(); }
+  if (d.act === 'tm-all') { S.tmAll = !S.tmAll; return render(); }
   if (d.pick != null) {
     var pk = d.pick, cut = pk.lastIndexOf('|'), was = S.pl; S.pl = pk ? { uid: pk.slice(0, cut), lv: pk.slice(cut + 1) } : null; S.delStep = null; S.plEnter = !!S.pl && !was;
     if (d.tab) { if (U.role === 'reporter') S.view = 'ind'; S.tab = d.tab; S.filter = 'all'; }
@@ -4140,6 +4184,11 @@ document.addEventListener('change', function (e) {
     return render();
   }
   if (t.id === 'fyear') { setYear(+t.value); return render(); }
+  if (t.id === 'tmSel') { // jump to the first open task of that month unless the sub-issue on screen has one
+    S.tm = t.value === '' ? null : +t.value; var It = indBy(S.ind), tk = S.tm == null ? [] : monthTasks(It, S.tm), op = tk.filter(function (x) { return !x.done; }), go = (op.length ? op : tk)[0];
+    if (go && !(op.length ? op : tk).some(function (x) { return x.s === curSub(It); })) { S.sub = It.subs.indexOf(go.s); S.level = go.s.levels.indexOf(go.L); S.step = null; }
+    render(); var ts = $('#tmSel'); if (ts) ts.focus(); return;
+  }
   if (t.id === 'month') { S.month = +t.value; RUNS = {}; return render(); }
   if (d.file != null) { addFiles(+d.file, t.files); return; }
   if (t.id === 'ruleSel') { S.rule = t.value; S.fid = null; return render(); }
