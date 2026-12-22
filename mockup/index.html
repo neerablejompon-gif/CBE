@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-22.2">
+<meta name="cbe-build" content="2026-12-22.3">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -2198,11 +2198,34 @@ function lineTick() {
     if (API && ++n % 4 === 0) lineCall('status').then(function (r) { if (r.linked) { API.line = r; S.lineCode = null; clearInterval(lineTimer); render(); toast('เชื่อมต่อ LINE แล้ว', 'check'); } }).catch(function () {});
   }, 1000);
 }
-function lineCall(path) {
-  return fetch('/api/line/' + path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}' })
+function lineCall(path, body) {
+  return fetch('/api/line/' + path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
     .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'ไม่สำเร็จ'); return j; }); });
 }
+// Announcement to linked reporters (Config page): check the recipients first, then confirm
+var ANN_DRAFT = 'ระบบ CBE ปรับการรายงานผลใหม่ ไม่ต้องกรอกตัวเลขสะสมแล้ว\n• กรอก "ผลการดำเนินงาน" แล้วระบบจะลงผลในเดือนที่มีแผนให้อัตโนมัติ\n• หากขั้นตอนใดทำไม่ครบ ให้กด "ทำไม่ครบตามแผน" แล้วกรอกตัวเลขจริง ส่วนงานที่เป็นเช็กลิสต์ให้เลือก "ยังไม่เสร็จ"\n• ระดับที่กรอกข้อความไว้ก่อนแล้ว ให้กด "ทำครบตามแผน" ในแต่ละขั้นตอนที่ทำครบแล้ว\n• รายงานผลเดือน ต.ค.–ธ.ค. ได้ถึงวันที่ 5 มกราคม 2570';
+function annCard() {
+  var a = S.ann || (S.ann = { text: isoDay(new Date()) <= '2027-01-05' ? ANN_DRAFT : '' }), c = a.check, ro = c || a.busy ? ' readonly' : '';
+  return '<div class="panel glass c12 cfg-card"><div class="panel-head"><div><h2>' + ico('send', 18) + ' ประกาศทาง LINE</h2><p class="sub">ส่งถึงผู้รายงานทุกคนที่เชื่อมต่อ LINE แล้ว · ระบบใส่หัวข้อ "ประกาศจาก กองประเมินผล" และลิงก์ระบบให้เอง</p></div></div>' +
+    '<label class="label" for="annText">ข้อความ</label><textarea class="input" id="annText" rows="8" maxlength="2000"' + ro + '>' + esc(a.text) + '</textarea>' +
+    (c ? '<p class="cfg-state ' + (c.to ? 'ok' : 'mute') + '">' + ico(c.to ? 'users' : 'alert', 15) + (c.to ? 'จะส่งถึง ' + c.to + ' คน จากผู้รายงาน ' + c.total + ' คน' : 'ยังไม่มีผู้รายงานที่เชื่อมต่อ LINE') + '</p>' + (c.to ? '<p class="small muted" style="margin:0">' + esc(c.names.join(' · ')) + '</p>' : '') : '') +
+    (a.done ? '<p class="cfg-state ' + (a.bad ? 'mute' : 'ok') + '">' + ico(a.bad ? 'alert' : 'check', 15) + esc(a.done) + '</p>' : '') +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (c ? '<button class="btn" data-act="line-ann-back"' + (a.busy ? ' disabled' : '') + '>กลับไปแก้ข้อความ</button>' + (c.to ? '<button class="btn primary" data-act="line-ann-send"' + (a.busy ? ' disabled' : '') + '>' + ico('send', 15) + (a.busy ? 'กำลังส่ง…' : 'ยืนยันส่ง ' + c.to + ' คน') + '</button>' : '')
+      : '<button class="btn primary" data-act="line-ann-check"' + (a.busy ? ' disabled' : '') + '>' + (a.busy ? 'กำลังตรวจ…' : 'ตรวจผู้รับก่อนส่ง') + '</button>') + '</div></div>';
+}
+function annAct(act) {
+  var a = S.ann; if (!a || a.busy || !isAudit()) return;
+  if (act === 'line-ann-back') { a.check = null; return render(); }
+  if (!a.text.trim()) return toast('ยังไม่ได้พิมพ์ข้อความ', 'alert');
+  if (!API) return toast('Mockup: ระบบจริงจะส่งประกาศทาง LINE', 'send');
+  var send = act === 'line-ann-send'; if (send && !a.check) return;
+  a.busy = true; a.done = ''; a.bad = false; render();
+  lineCall('announce', { text: a.text, send: send }).then(function (r) {
+    if (send) { a.check = null; a.bad = r.failed.length > 0; a.done = 'ส่งแล้ว ' + r.sent + ' คน' + (a.bad ? ' · ไม่สำเร็จ: ' + r.failed.join(', ') + ' · กดส่งข้อความเดิมอีกครั้งภายในวันนี้ คนที่ได้รับแล้วจะไม่ได้ซ้ำ' : ''); } else a.check = r;
+  }).catch(function (e) { a.check = null; a.bad = true; a.done = e.message; }).then(function () { a.busy = false; render(); });
+}
 function lineAct(act) {
+  if (/^line-ann-/.test(act)) return annAct(act);
   if (act === 'line-open') { S.lineDlg = true; closeUmenu(); S.sheet = null; return render(); }
   if (act === 'line-close') { S.lineDlg = false; S.lineAsk = false; clearInterval(lineTimer); return render(); }
   if (act === 'line-copy') { var code = S.lineCode && S.lineCode.code; try { navigator.clipboard.writeText(code).then(function () { toast('คัดลอกรหัสแล้ว'); }, function () { toast('รหัส ' + code); }); } catch (e) { toast('รหัส ' + code); } return; }
@@ -2396,7 +2419,7 @@ function vConfig() {
       '<p class="small muted" style="margin:0">' + ico('info', 13) + ' เว้นวันที่ว่าง = ไม่จำกัดช่วงเวลา · ผลรายเดือนลงได้ตามรอบรายงานเสมอ ไม่ขึ้นกับการตั้งค่านี้</p></div>';
   }).join('');
   return '<section class="view"><div><div class="eyebrow">ระบบ · ปีบัญชี ' + FY + '</div><h1>Config การกรอกแผน</h1><p class="lead">กำหนดการเปิด/ปิด และช่วงเวลาที่ผู้รายงานกรอกหรือแก้ไขแผนรายเดือนได้ การเปลี่ยนแปลงมีผลทันทีกับผู้รายงานทุกตัวชี้วัด และบันทึกใน Audit trail</p></div>' +
-    '<div class="grid">' + cards + repCard() + partCard() + '</div></section>';
+    '<div class="grid">' + cards + repCard() + partCard() + (FY === CUR_FY ? annCard() : '') + '</div></section>';
 }
 
 function vLogin() {
@@ -3970,6 +3993,7 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('input', function (e) {
   var t = e.target, d = t.dataset;
+  if (t.id === 'annText') { S.ann.text = t.value; return; }
   if (t.id === 'pn1' || t.id === 'pn2') { var pr = $('#pwRules'); if (pr) pr.innerHTML = pwRuleList(); return; }
   if (d.f) {
     var c = lvCtx(); if (d.f === 'action' && !winOpen('gap')) return; c.L[d.f] = t.value; savePatch(c.s, c.L);
