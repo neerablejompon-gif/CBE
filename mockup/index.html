@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-22.1">
+<meta name="cbe-build" content="2026-12-22.2">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -1652,6 +1652,7 @@ function applyPatches() {
       if (p.cn) p.cn.forEach(function (n, i) { if (n && L.steps[i]) L.steps[i].cn = n; });
       if (p.cm) p.cm.forEach(function (n, i) { if (n && L.steps[i]) L.steps[i].cm = n; });
       if (p.cd) p.cd.forEach(function (n, i) { if (n && L.steps[i]) L.steps[i].cd = n; });
+      if (p.ab) p.ab.forEach(function (n, i) { if (L.steps[i]) L.steps[i].ab = n || null; });
       if (p.cs) p.cs.forEach(function (c) { L.steps.push(subStep(c)); });
       if (p.gs) L.gsteps = p.gs.map(subStep);
       else if (sum(p.gapPlan || [])) L.gsteps = [{ custom: true, src: 'own', name: (L.action || 'ดำเนินการตามแนวทางปรับปรุง').replace(/\s+/g, ' ').slice(0, 200), unit: p.gapUnit || 'ครั้ง', mode: 'count', target: 0, plan: arr12(p.gapPlan), result: arr12(p.gapRes) }];
@@ -1660,10 +1661,10 @@ function applyPatches() {
 }
 function savePatch(s, L) {
   L.gapPct = gapPctOf(L);
-  var fs = L.steps.filter(function (st) { return !st.custom; }), out = function (st) { return { n: st.name, u: st.unit, mo: st.mode, t: st.target, p: st.plan, r: st.result, src: st.src }; };
+  var fs = L.steps.filter(function (st) { return !st.custom; }), out = function (st) { return { n: st.name, u: st.unit, mo: st.mode, t: st.target, p: st.plan, r: st.result, src: st.src, ab: st.ab || undefined }; };
   P[lvKey(s, L)] = { narrative: L.narrative, action: L.action, actionSrc: L.actionSrc, gapPct: L.gapPct, gapNote: L.gapNote, remark: L.remark, note: L.note,
     mr: L.mr.map(function (m) { return [m.has, m.evidence, m.files]; }), res: fs.map(function (st) { return st.result; }), plan: fs.map(function (st) { return st.plan; }), chk: fs.map(function (st) { return st.chk || null; }),
-    sn: fs.map(function (st) { return st.name0 && st.name !== st.name0 ? st.name : null; }), cn: fs.map(function (st) { return st.cn || null; }), cm: fs.map(function (st) { return st.cm || null; }), cd: fs.map(function (st) { return st.cd || null; }),
+    sn: fs.map(function (st) { return st.name0 && st.name !== st.name0 ? st.name : null; }), cn: fs.map(function (st) { return st.cn || null; }), cm: fs.map(function (st) { return st.cm || null; }), cd: fs.map(function (st) { return st.cd || null; }), ab: fs.map(function (st) { return st.ab || null; }),
     cs: L.steps.filter(function (st) { return st.custom; }).map(out), gs: (L.gsteps || []).map(out) };
   store('patch' + FY, P);
   delete RUNS[s.uid.split('|')[0]];
@@ -1676,7 +1677,7 @@ function actSrc(L) { return ACT_SRC[L.actionSrc] ? L.actionSrc : 'own'; }
 // GAP plan/result: the unit sets its own monthly plan; % progress is derived from it (old slider values stay until a plan exists)
 function gapArr(L, k) { if (!Array.isArray(L[k]) || L[k].length !== 12) L[k] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; return L[k]; }
 /* ---- sub-plans: every step (form, split from the criterion, or added) has a monthly plan; levels and GAP plans weigh steps equally ---- */
-function subStep(c) { return { custom: true, src: c.src || 'own', name: c.n || '', unit: c.u || (c.mo === 'pct' ? '%' : 'ครั้ง'), mode: c.mo === 'pct' ? 'pct' : 'count', target: +c.t || 0, plan: arr12(c.p), result: arr12(c.r) }; }
+function subStep(c) { return { custom: true, src: c.src || 'own', name: c.n || '', unit: c.u || (c.mo === 'pct' ? '%' : 'ครั้ง'), mode: c.mo === 'pct' ? 'pct' : 'count', target: +c.t || 0, plan: arr12(c.p), result: arr12(c.r), ab: c.ab || null }; }
 function hasPlan(st) { return !!(sum(st.plan) || (!st.custom && st.target)); }
 // Month index of the last report whose deadline (5th of the next month) has passed; a shortfall after it is 'due', not yet 'late'
 function dueTo(m) { return Math.min(m, FY !== CUR_FY ? 11 : openM() - 1); }
@@ -1939,7 +1940,7 @@ var UNLOCK = store('unlock' + FY) || {};
 // Plan-entry windows set by กปม.: when open (and today is within the dates) reporters may change monthly plans; results stay editable either way
 var CFG = store('cfg' + FY) || {};
 var WIN_DEF = { plan: ['แผนการดำเนินงาน', 'แผนรายเดือนของกิจกรรมตามค่าเกณฑ์แต่ละระดับ · หน้า "แผนการดำเนินงาน" และขั้น ① ของหน้ารายงานผล', 'calendar'],
-  gap: ['แผนปรับปรุง GAP', 'แผนรายเดือนตามแนวทางปรับปรุง GAP · หน้า "แผนปรับปรุง GAP" และขั้น ④ ของหน้ารายงานผล', 'trend'] };
+  gap: ['แผนปรับปรุง GAP', 'แผนรายเดือนตามแนวทางปรับปรุง GAP · หน้า "แผนปรับปรุง GAP" และส่วน GAP ของหน้ารายงานผล', 'trend'] };
 function win(k) { var c = CFG[k] || {}; return { open: c.open !== false, from: c.from || '', to: c.to || '' }; }
 function isoDay(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function isoTh(v) { var a = v.split('-'); return thDate(new Date(+a[0], +a[1] - 1, +a[2])); }
@@ -3137,22 +3138,22 @@ function vReport(I) {
   var body;
   // Progress: the reporter states the running total (or ticks activities); the system books the increase into the report month
   var live = ed && repLive(S.month), ldis = live ? '' : ' disabled', pe = ed && winOpen('plan');
-  if (sx.g === 'a' && sx.n === 1) body = spList(s, L, 'st', ed, false);
-  else if (sx.g === 'a' && sx.n === 3) body = '<div class="mr">' + (L.mr.length ? L.mr.map(function (r, i) {
+  if (sx.g === 'a' && sx.k === 'plan') body = spList(s, L, 'st', ed, false);
+  else if (sx.g === 'a' && sx.k === 'docs') body = '<div class="mr">' + (L.mr.length ? L.mr.map(function (r, i) {
       return '<div class="mr-row' + (r.has ? ' has' : '') + '"' + (ed ? ' data-drop="' + i + '"' : '') + '><button class="check" role="checkbox" aria-checked="' + r.has + '" data-mr="' + i + '" aria-label="มีเอกสาร"' + dis + '>' + (r.has ? ico('check', 16) : '') + '</button><div style="min-width:0"><p>' + esc(r.req) + '</p>' +
         '<label class="sr" for="ev' + i + '">ชื่อหลักฐาน</label><textarea id="ev' + i + '" data-ev="' + i + '" rows="1" placeholder="ชื่อไฟล์หลักฐาน"' + dis + '>' + esc(r.evidence) + '</textarea>' +
         fileChips(s, L, r, i, ed) + (function () { var gg = guideFor(s, L), gm = gg && gg.L && guideMr(gg.L, r, i); return gm && gm[2] ? '<p class="small muted guide-ev">' + ico('history', 13) + ' ปี ' + gg.fy + ': ' + esc(gm[2].slice(0, 300)) + (ed && !(r.evidence || '').trim() ? ' <button class="linkbtn" data-act="guide-ev" data-i="' + i + '">ใช้ชื่อนี้</button>' : '') + '</p>' : ''; })() + '</div></div>';
     }).join('') + (ed ? '<p class="small muted" style="margin:2px 0 0">' + ico('info', 13) + ' PDF, Word, Excel, PowerPoint, JPG, PNG · ไม่เกิน 10 MB ต่อไฟล์ · ลากไฟล์มาวางบนรายการได้ · แนบแล้วระบบติ๊ก "มีเอกสาร" ให้</p>' : '')
     : '<div class="empty" style="padding:12px">ไม่มีรายการ Minimum Requirement</div>') + '</div>';
   else if (sx.g === 'a') body = '<div class="panel-head" style="margin-bottom:8px"><p class="sub" style="margin:0">เรียบเรียงตามค่าเกณฑ์ เพื่อนำไปกรอกในระบบ SEAM</p><button class="btn sm" data-act="copy">คัดลอก</button></div>' +
-      '<label class="sr" for="narr">ผลการดำเนินงาน</label><textarea id="narr" data-f="narrative" rows="9" placeholder="สิ่งที่ดำเนินการ ผลลัพธ์ และเอกสารอ้างอิง"' + dis + '>' + esc(L.narrative) + '</textarea>' + writePanel(s, L, ed) + guidePanel(s, L, ed) +
+      '<label class="sr" for="narr">ผลการดำเนินงาน</label><textarea id="narr" data-f="narrative" rows="9" placeholder="สิ่งที่ดำเนินการ ผลลัพธ์ และเอกสารอ้างอิง"' + dis + '>' + esc(L.narrative) + '</textarea>' + abHint(L, 'st', ed) + writePanel(s, L, ed) + guidePanel(s, L, ed) +
       (aud || L.remark ? '<label class="label" for="rmk">ข้อสังเกต กปม.</label><textarea id="rmk" data-f="remark" rows="3" placeholder="เขียนข้อสังเกตถึงผู้รายงาน"' + (aud && !isSelfRv(I.code, s.part) ? '' : ' disabled') + '>' + esc(L.remark) + '</textarea>' : '');
-  else if (sx.n === 1) body = gapBox(L) +
+  else if (sx.k === 'plan') body =
       '<label class="label">แนวทางปรับปรุง / กิจกรรม</label>' + ((L.action || '').trim() ? '<p class="act-ro">' + esc(L.action) + '</p>' : '<p class="small muted" style="margin:0">ยังไม่ระบุแนวทางปรับปรุง · กำหนดได้ที่หน้าแผนปรับปรุง GAP</p>') +
       spList(s, L, 'gs', ed, false);
   else {
-    body = ((L.action || '').trim() ? '<p class="act-ro" style="margin:0 0 4px">' + esc(L.action) + '</p>' : '') +
-      '<label class="label" for="gn">รายงานผลการดำเนินงานตามแนวทางปรับปรุง</label><textarea id="gn" data-f="gapNote" rows="4" placeholder="สิ่งที่ดำเนินการแล้วตามแนวทางข้างต้น ผลที่ได้ และเอกสารอ้างอิง"' + dis + '>' + esc(L.gapNote) + '</textarea>';
+    body = gapBox(L) + ((L.action || '').trim() ? '<p class="act-ro" style="margin:0 0 4px">' + esc(L.action) + '</p>' : '') +
+      '<label class="label" for="gn">รายงานผลการดำเนินงานตามแนวทางปรับปรุง</label><textarea id="gn" data-f="gapNote" rows="4" placeholder="สิ่งที่ดำเนินการแล้วตามแนวทางข้างต้น ผลที่ได้ และเอกสารอ้างอิง"' + dis + '>' + esc(L.gapNote) + '</textarea>' + abHint(L, 'gs', ed);
   }
   var req = stSt, reqDone = req.filter(function (x) { return x.done; }).length;
   var nextLabel = cur < stSt.length - 1 ? (stSt[cur + 1].g !== sx.g ? 'ต่อ: รายงานผลตามแผน GAP' : 'ขั้นถัดไป') : !last ? 'ระดับ ' + (L.level + 1) : 'ประเด็นถัดไป';
@@ -3171,7 +3172,7 @@ function vReport(I) {
     '<div class="panel glass"><div class="panel-head" style="margin-bottom:8px"><h3>' + ico('target') + 'ค่าเกณฑ์ระดับ ' + L.level + '</h3>' + chip(st) + '</div>' +
       '<p class="criteria' + (S.critOpen ? '' : ' clamp') + '">' + (esc(critText(L)) || '<span class="muted">ไม่มีข้อความเกณฑ์ในแบบฟอร์ม</span>') + '</p>' +
       (L.criteria && L.criteria.length > 160 ? '<button class="linkbtn" data-act="crit-toggle">' + (S.critOpen ? 'ย่อ' : 'อ่านเกณฑ์ทั้งหมด') + '</button>' : '') + '</div>' +
-    '<div class="panel glass">' + stepper + '<h3 style="margin-bottom:12px">' + ico(sx.ic) + '<span class="muted" style="font-weight:500">' + STEP_GROUPS[sx.g] + ' ·</span> ' + sx.n + '. ' + sx.t + (sx.g === 'a' && sx.n === 3 && L.mr.length ? ' <span class="small muted num">' + reqDocs(L).filter(function (r) { return r.has; }).length + '/' + reqDocs(L).length + '</span>' : '') + '</h3>' + body + '</div>' +
+    '<div class="panel glass">' + stepper + '<h3 style="margin-bottom:12px">' + ico(sx.ic) + '<span class="muted" style="font-weight:500">' + STEP_GROUPS[sx.g] + ' ·</span> ' + sx.n + '. ' + sx.t + (sx.k === 'docs' && L.mr.length ? ' <span class="small muted num">' + reqDocs(L).filter(function (r) { return r.has; }).length + '/' + reqDocs(L).length + '</span>' : '') + '</h3>' + body + '</div>' +
     savebar + '</div></div>';
 }
 /* ================= attachments (same limits as src/Config.gs) ================= */
@@ -3343,18 +3344,19 @@ function spList(s, L, kind, ed, planMode) {
       : '<span>' + (st.mode === 'pct' ? 'งานต่อเนื่อง · เป้า <b class="num">100%</b>' : 'เป้าทั้งปี <b class="num">' + fmt(tg, tg % 1 ? 1 : 0) + '</b> ' + esc(st.unit || '')) + '</span>';
     var entry;
     if (items) {
-      var im = itemMonths(st, items.length);      entry = '<div class="sp-items">' + items.map(function (nm, k) {
-        var done = im.cd[k] >= 0, lockD = done && im.cd[k] < openM() && !unl, nv = (st.cn && st.cn[k]) || nm;
+      var im = itemMonths(st, items.length);
+      entry = '<div class="sp-items">' + items.map(function (nm, k) {
+        var done = im.cd[k] >= 0, lockD = done && im.cd[k] < openM() && !unl, dm = done ? im.cd[k] : itemDoneM(st, im, k, m), nv = (st.cn && st.cn[k]) || nm;
         return '<div class="sp-item' + (done ? ' on' : '') + '"><span class="qi num">' + (k + 1) + '</span>' +
           (pe ? '<input class="input" data-cin="' + si + ':' + k + '" value="' + esc(nv) + '" aria-label="ชื่อขั้นตอนย่อยที่ ' + (k + 1) + '">' : '<span class="sp-itxt">' + esc(nv) + '</span>') +
           (!planMode ? '<span class="small muted">' + (im.cm[k] >= 0 ? 'กำหนดเสร็จ ' + MONTHS[im.cm[k]] : 'ไม่ได้กำหนดเดือน') + '</span>' : '') + (!planMode ? '' : '<select data-cim="' + si + ':' + k + '" aria-label="กำหนดเสร็จของขั้นตอนย่อยที่ ' + (k + 1) + '"' + (pe ? '' : ' disabled') + '><option value="-1">กำหนดเสร็จ: –</option>' + MONTHS.map(function (mm, i) { return '<option value="' + i + '"' + (im.cm[k] === i ? ' selected' : '') + '>กำหนดเสร็จ ' + mm + '</option>'; }).join('') + '</select>') +
-          (planMode ? '' : '<select data-cid="' + si + ':' + k + '" aria-label="ผลของขั้นตอนย่อยที่ ' + (k + 1) + '"' + (live && !lockD ? '' : ' disabled') + '><option value="-1">ยังไม่เสร็จ</option><option value="' + (done ? im.cd[k] : S.month) + '"' + (done ? ' selected' : '') + '>เสร็จแล้ว (' + MONTHS[done ? im.cd[k] : S.month] + ')</option></select>') + '</div>';
-      }).join('') + '</div>';
+          (planMode ? '' : '<select data-cid="' + si + ':' + k + '" aria-label="ผลของขั้นตอนย่อยที่ ' + (k + 1) + '"' + (live && !lockD ? '' : ' disabled') + '><option value="-1">ยังไม่เสร็จ</option><option value="' + dm + '"' + (done ? ' selected' : '') + '>เสร็จแล้ว (' + MONTHS[dm] + ')</option></select>') + '</div>';
+      }).join('') + '</div>' + (planMode ? '' : abBar(s, L, st, kind, si, live, abMan(st, live ? autoEnd() : m), items));
     } else if (planMode) entry = '';
     else {
-      entry = '<div class="month-in"><label for="cu' + key + '" style="font-weight:600">' + (st.mode === 'pct' ? 'ความคืบหน้าแล้ว (%)' : 'ทำได้แล้วทั้งหมด') + '</label><input class="input" id="cu' + key + '" type="number" min="' + (unl ? 0 : prev) + '"' + (st.mode === 'pct' ? ' max="100"' : '') + ' inputmode="decimal" data-cu="' + key + '" value="' + (cr || '') + '"' + (live ? '' : ' disabled') + '><span class="small muted">จากเป้า ' + fmt(tg, tg % 1 ? 1 : 0) + ' ' + esc(st.mode === 'pct' ? '%' : st.unit || '') + '</span>' + (st.mode !== 'pct' && cr > tg ? '<span class="small warn">' + ico('alert', 13) + ' เกินเป้า ตรวจสอบตัวเลขอีกครั้ง</span>' : '') + '</div>' +
-        '<div class="autonote">' + ico('bolt', 14) + '<span>ระบบลงผลให้อัตโนมัติ: เดือน ' + MONTHS[m] + ' <b class="num">+' + fmt(add, add % 1 ? 1 : 0) + '</b>' + (prev ? ' · เดือนก่อนหน้าล็อกไว้ที่ <b class="num">' + fmt(prev, prev % 1 ? 1 : 0) + '</b>' : '') + '</span>' +
-          (live && cr < tg ? '<button class="btn sm" data-full="' + key + '">' + ico('check', 15) + 'ทำครบตามเป้าแล้ว</button>' : '') + '</div>';
+      var man = abMan(st, live ? autoEnd() : m), lock0 = cum(st.result, openM() - 1);
+      entry = (man ? '<div class="month-in"><label for="cu' + key + '" style="font-weight:600">' + (st.mode === 'pct' ? 'ทำได้จริงถึง ' + MONTHS[m] + ' (%)' : 'ทำได้จริงถึง ' + MONTHS[m]) + '</label><input class="input" id="cu' + key + '" type="number" min="' + (unl ? 0 : lock0) + '"' + (st.mode === 'pct' ? ' max="100"' : '') + ' inputmode="decimal" data-cu="' + key + '" value="' + (cr || '') + '"' + (live ? '' : ' disabled') + '><span class="small muted">จากแผนถึงเดือนนี้ ' + fmt(cp, cp % 1 ? 1 : 0) + ' · ทั้งปี ' + fmt(tg, tg % 1 ? 1 : 0) + ' ' + esc(st.mode === 'pct' ? '%' : st.unit || '') + '</span>' + (st.mode !== 'pct' && cr > tg ? '<span class="small warn">' + ico('alert', 13) + ' เกินเป้า ตรวจสอบตัวเลขอีกครั้ง</span>' : '') + '</div>' : '') +
+        abBar(s, L, st, kind, si, live, man, null);
     }
     var row = function (lbl, a, isPlan) {
       return '<tr><td>' + lbl + '</td>' + C.map(function (c) {
@@ -3380,33 +3382,103 @@ function spList(s, L, kind, ed, planMode) {
     (cards || '<div class="empty" style="padding:16px">' + ico('info') + (kind === 'gs' ? 'ยังไม่มีแผนปรับปรุง' : 'ระดับนี้ไม่มีแผนในแบบฟอร์ม') + (pe ? ' · ' + (split ? 'แตกขั้นตอนจาก' + (kind === 'gs' ? 'แนวทาง' : 'ค่าเกณฑ์') + 'หรือ' : '') + 'เพิ่มขั้นตอนเองได้' : !planMode && kind === 'st' ? ' · ข้ามไปขั้นถัดไปได้' : '') + '</div>') +
     tools + pct + (kind === 'st' && !planMode ? unlockBar(s, L, m) : '') + '</div>';
 }
-// Running total in → the increase is booked into the report month (same rule for every kind of step)
+// Results go into the months the work was planned for, among the open months up to m; only what exceeds the plan lands in m itself.
+// pool = re-place everything already booked in the open months too. Later months keep their running totals; months after now stay empty.
+function placeRes(st, total, m, pool, unl) {
+  var from = openM(), cur = curMonth(), r = st.result.map(function (v) { return +v || 0; }), old = r.slice(), i;
+  if (pool) for (i = from; i <= m; i++) r[i] = 0;
+  var d = total - cum(r, m);
+  if (d > 0) {
+    for (i = from; i <= m && d > 0; i++) { var t = Math.min(d, Math.max(0, (+(st.plan || [])[i] || 0) - r[i])); r[i] += t; d -= t; }
+    if (d > 0) r[m] += d;
+  } else for (i = m; i >= (unl ? 0 : from) && d < 0; i--) { var cut = Math.min(-d, r[i]); r[i] -= cut; d += cut; }
+  for (var j = m + 1, pc = cum(r, m), nc = pc; j < 12; j++) { if (j <= cur) nc = Math.max(cum(old, j), nc); r[j] = nc - pc; pc = nc; }
+  st.result = r.map(function (v) { return Math.round(v * 100) / 100; });
+}
+// The reporter types the real running total (work not finished as planned)
 function bookStep(c, st, total, what) {
-  var m = S.month, prev = m ? cum(st.result, m - 1) : 0;
+  var m = S.month, unl = !!UNLOCK[lvKey(c.s, c.L)], lock = cum(st.result, openM() - 1), old = st.result.slice();
   if (!canEdit(c.I, c.s) || !repLive(m)) return false;
   if (st.mode === 'pct') total = Math.min(100, total);
-  if (total < prev) {
-    if (!UNLOCK[lvKey(c.s, c.L)]) { toast('ยอดสะสมต่ำกว่าที่ลงไว้ถึงเดือนก่อน (' + prev + ') · ติดต่อ กปม. เพื่อปลดล็อกเดือนก่อนหน้า', 'alert'); render(); return false; }
-    var cut = prev - total, fixed = [];
-    for (var j = m - 1; j >= 0 && cut > 0; j--) { var take = Math.min(st.result[j] || 0, cut); if (take) { st.result[j] -= take; cut -= take; fixed.push(MONTHS[j] + ' −' + take); } }
-    st.result[m] = 0; for (var i2 = m + 1; i2 < 12; i2++) st.result[i2] = 0;
-    savePatch(c.s, c.L);
-    logIt('แก้ผลย้อนหลัง (กปม. ปลดล็อก) ' + what + ': ยอดสะสม ' + prev + ' → ' + total + ' (' + fixed.join(', ') + ')');
-    render(); refreshSteps(); toast('แก้ผลย้อนหลังแล้ว: ' + fixed.join(', '), 'undo');
-    return true;
-  }
-  var inc = Math.round((total - prev) * 100) / 100, cur = curMonth(), C = [], run = 0, pc = prev, nc = total;
-  for (var i = 0; i < 12; i++) { run += +st.result[i] || 0; C[i] = run; }
-  // earlier open month (e.g. quarterly catch-up): later months keep their running totals unless this one now exceeds them; months after now stay empty
-  for (var j = m; j < 12; j++) { nc = j === m ? total : j <= cur ? Math.max(C[j], total) : nc; st.result[j] = Math.round((nc - pc) * 100) / 100; pc = nc; }
+  if (total < lock && !unl) { toast('ยอดสะสมต่ำกว่าที่ลงไว้ในเดือนที่ปิดแล้ว (' + lock + ') · ติดต่อ กปม. เพื่อปลดล็อกเดือนก่อนหน้า', 'alert'); render(); return false; }
+  placeRes(st, total, m, false, unl); st.ab = 'man';
   savePatch(c.s, c.L);
-  logIt('ลงผลอัตโนมัติ ' + what + ': ยอดสะสม ' + total + ' → ' + MONTHS[m] + ' +' + inc);
+  var ch = resDiff(old, st.result), over = st.mode !== 'pct' && total > stTarget(st);
+  logIt('ลงผลจริง ' + what + ': ยอดสะสม ' + total + ' (' + (ch || 'ไม่เปลี่ยน') + ')');
   render(); refreshSteps();
-  var over = st.mode !== 'pct' && total > stTarget(st);
-  toast('บันทึกผลเดือน ' + MONTHS[m] + ' +' + inc + ' ' + (st.mode === 'pct' ? '%' : st.unit || '') + (over ? ' · ยอดสะสม ' + total + ' เกินเป้า ' + stTarget(st) + ' ตรวจสอบตัวเลขอีกครั้ง' : ''), over ? 'alert' : 'bolt');
+  toast('บันทึกผล ' + (ch || 'ไม่เปลี่ยน') + (over ? ' · ยอดสะสม ' + total + ' เกินเป้า ' + stTarget(st) + ' ตรวจสอบตัวเลขอีกครั้ง' : ''), over ? 'alert' : 'bolt');
   return true;
 }
-function bookProgress(si, total) { var c = curLv(); return bookStep(c, c.L.steps[si], total, c.s.label + ' ระดับ ' + c.L.level + ' ขั้นตอน ' + (si + 1)); }
+function resDiff(a, b) { return MONTHS.map(function (mm, i) { var d = Math.round(((+b[i] || 0) - (+a[i] || 0)) * 100) / 100; return d ? mm + ' ' + (d > 0 ? '+' : '−') + Math.abs(d) : ''; }).filter(Boolean).join(', '); }
+/* Results follow the written report: once the reporter writes ผลการดำเนินงาน, every step is booked as planned, in its planned months.
+   st.ab: null = nothing yet · { r, cd } = booked from the text (the values before it, for undo) · 'ok' = confirmed by button · 'man' = the reporter enters the real figure */
+var AB_NOT = /ยังไม่|ยังมิได้|ไม่ได้ดำเนิน|ไม่แล้วเสร็จ|ไม่สำเร็จ|อยู่ระหว่าง|ล่าช้า|เลื่อน(?:ไป|การ|ออก)|ไม่(?:เป็นไป|ครบ)ตามแผน/; // a false alarm only costs one click
+function abText(L, kind) { return String((kind === 'gs' ? L.gapNote : L.narrative) || '').trim(); }
+function abWhy(t) { return !t ? 'empty' : t.indexOf('【') >= 0 ? 'blank' : AB_NOT.test(t) ? 'not' : t.length < 20 ? 'short' : ''; }
+// Last month booked from the text: the report month chosen, never a month that has only just begun (day 1–5 still reports the month before)
+function autoEnd() { var c = curMonth(); return Math.min(S.month, new Date().getDate() <= 5 ? Math.max(Math.min(openM(), c), c - 1) : c); }
+function abMan(st, m) {
+  if (st.ab === 'man') return true;
+  if (st.ab) return false;
+  return cum(st.result, m) > cum(st.result, Math.min(openM(), m + 1) - 1) && cum(st.result, m) < cum(st.plan, m); // part of the plan was entered by hand before
+}
+function itemPlanM(st, im, k) { if (im.cm[k] >= 0) return im.cm[k]; var q = []; st.plan.forEach(function (v, i) { for (var n = 0; n < Math.round(+v || 0); n++) q.push(i); }); return k < q.length ? q[k] : -1; }
+function itemDoneM(st, im, k, m) { var p = itemPlanM(st, im, k); return p < 0 || p > m ? m : Math.max(p, Math.min(openM(), m)); }
+function abApply(c, st, items, m) {
+  var from = openM(), b4 = JSON.stringify([st.result, st.cd || null]);
+  if (items) {
+    var im = itemMonths(st, items.length);
+    im.cd.forEach(function (x, k) { var p = itemPlanM(st, im, k); if (p >= 0 && p <= m && (x < 0 || (x >= from && x <= m))) im.cd[k] = Math.max(p, from); });
+    if (im.cd.some(function (x) { return x >= 0; })) bookItems(c, st, im.cd);
+  } else if (cum(st.plan, m) && cum(st.result, m) <= cum(st.plan, m)) placeRes(st, cum(st.plan, m), m, true);
+  return JSON.stringify([st.result, st.cd || null]) !== b4;
+}
+function abUndo(c, st, items) {
+  var a = st.ab, from = openM(); st.ab = null; if (!a || !a.r) return;
+  if (items && a.cd) return bookItems(c, st, itemMonths(st, items.length).cd.map(function (x, k) { return x >= 0 && x < from ? x : a.cd[k]; }));
+  for (var i = from; i < 12; i++) st.result[i] = +a.r[i] || 0;
+}
+function abItems(c, st, kind) { return kind === 'st' && !st.custom ? checklist(c.s, c.L, st) : null; }
+// Called when the text is finished (field left / draft accepted). No re-render: the click that left the field must still land.
+function autoBook(c, kind) {
+  if (!c || !c.L || !canEdit(c.I, c.s) || !repLive(S.month)) return;
+  var m = autoEnd(), why = abWhy(abText(c.L, kind)), on = [], off = 0, skip = 0;
+  if (m < openM()) return;
+  spArr(c.L, kind).forEach(function (st, si) {
+    var items = abItems(c, st, kind), b4 = st.result.slice();
+    if (abMan(st, m)) { if (!why) skip++; return; }
+    if (why) { if (st.ab && st.ab.r) { abUndo(c, st, items); off++; } return; }
+    var keep = { r: b4, cd: items ? itemMonths(st, items.length).cd : undefined };
+    if (abApply(c, st, items, m)) { if (!st.ab) st.ab = keep; on.push('ขั้นตอน ' + (si + 1) + ' ' + resDiff(b4, st.result)); }
+  });
+  var lbl = c.s.label + ' ระดับ ' + c.L.level + (kind === 'gs' ? ' แผนปรับปรุง GAP' : '');
+  if (on.length || off) { savePatch(c.s, c.L); logIt((on.length ? 'ลงผลตามแผนอัตโนมัติ ' : 'ยกเลิกผลที่ลงอัตโนมัติ ') + lbl + (on.length ? ': ' + on.join(' · ') : '')); }
+  refreshSteps(); var h = document.getElementById('abHint'); if (h) h.outerHTML = abHint(c.L, kind, true);
+  if (on.length) toast('ลงผลตามแผนให้แล้ว ' + on.length + ' ขั้นตอน' + (skip ? ' · อีก ' + skip + ' ขั้นตอนใช้ตัวเลขที่กรอกเอง' : '') + ' · ตรวจที่ "ผลตามแผน"', 'bolt');
+  else if (off) toast('ยกเลิกผลที่ระบบลงให้แล้ว · ลงผลเองได้ที่ "ผลตามแผน"', 'undo');
+}
+function abHint(L, kind, ed) {
+  if (!ed || !spArr(L, kind).length || !repLive(S.month)) return '';
+  var w = abWhy(abText(L, kind)), t = { empty: 'กรอกผลแล้ว ระบบจะลงผลให้ในเดือนที่มีแผน (ถึง ' + MONTHS[autoEnd()] + ') โดยไม่ต้องกรอกตัวเลข', short: 'ข้อความสั้นเกินไป ระบบยังไม่ลงผลให้', blank: 'แทนที่ช่อง 【ระบุ】 ให้ครบก่อน ระบบจึงลงผลให้',
+    not: 'ข้อความมีคำว่ายังไม่เสร็จหรือล่าช้า ระบบจึงไม่ลงผลให้เอง · ระบุผลจริงที่ขั้น "ผลตามแผน"', '': 'ระบบลงผลตามแผนถึง ' + MONTHS[autoEnd()] + ' ให้เมื่อแก้ไขข้อความนี้เสร็จ · ขั้นตอนที่ทำไม่ครบ ปรับได้ที่ "ผลตามแผน"' }[w];
+  return '<p id="abHint" class="small ' + (w === 'not' || w === 'blank' ? 'warn' : 'muted') + '" style="margin:6px 0 0">' + ico(w === 'not' || w === 'blank' ? 'alert' : 'bolt', 13) + ' ' + t + '</p>';
+}
+function abBar(s, L, st, kind, si, live, man, items) {
+  var m = live ? autoEnd() : S.month, cp = cum(st.plan, m), cr = cum(st.result, m), ok = cp > 0 && cr >= cp, key = kind + ':' + si, un = st.mode === 'pct' ? '%' : esc(st.unit || '');
+  var off = !man && ok && st.plan.some(function (v, i) { return i >= openM() && i <= m && +v > (+st.result[i] || 0); }) && cum(st.result, openM() - 1) <= cum(st.plan, openM() - 1);
+  var msg = man ? 'ใช้ตัวเลขที่ผู้รายงานกรอกเอง' : !cp ? 'ยังไม่มีแผนถึง ' + MONTHS[m] : ok ? 'ผลครบตามแผนถึง ' + MONTHS[m] + ' <b class="num">' + fmt(cr, cr % 1 ? 1 : 0) + '</b> ' + un + (st.ab && st.ab.r ? ' · ระบบลงให้จากผลการดำเนินงาน' : '') : 'รอผลการดำเนินงาน · กรอกแล้วระบบลงผลในเดือนที่มีแผนให้';
+  var b = function (v, i, t) { return '<button class="btn sm" data-bk="' + key + ':' + v + '">' + ico(i, 15) + t + '</button>'; };
+  return '<div class="autonote">' + ico(ok && !man ? 'check' : man ? 'edit' : 'bolt', 14) + '<span>' + msg + '</span>' + (!live ? '' :
+    (cp > 0 && (man || !ok || off) ? b('ok', 'check', off ? 'จัดผลเข้าเดือนตามแผน' : 'ทำครบตามแผน') : '') + (!man && !items ? b('man', 'edit', ok ? 'ทำไม่ครบตามแผน' : 'กรอกผลจริงเอง') : '')) + '</div>';
+}
+function abClick(q) {
+  var c = curLv(), kind = q[0], st = spArr(c.L, kind)[+q[1]], m = autoEnd(); if (!st || !canEdit(c.I, c.s) || !repLive(S.month)) return render();
+  var items = abItems(c, st, kind), b4 = st.result.slice(), lbl = c.s.label + ' ระดับ ' + c.L.level + (kind === 'gs' ? ' แผนปรับปรุง GAP' : '') + ' ขั้นตอน ' + (+q[1] + 1);
+  if (q[2] === 'man') { abUndo(c, st, items); st.ab = 'man'; } else { abApply(c, st, items, m); st.ab = 'ok'; }
+  savePatch(c.s, c.L); var ch = resDiff(b4, st.result);
+  logIt((q[2] === 'man' ? 'เลือกกรอกผลจริงเอง ' : 'ยืนยันทำครบตามแผน ') + lbl + (ch ? ': ' + ch : '')); render(); refreshSteps();
+  if (q[2] === 'man') { var f = document.getElementById('cu' + kind + ':' + q[1]); if (f) { f.focus(); f.select(); } } else toast('ลงผลตามแผนแล้ว' + (ch ? ' ' + ch : ''), 'check');
+}
 // Checklist items: results are rebuilt from the months items were done in (closed months stay as booked)
 function bookItems(c, st, cd) {
   var from = UNLOCK[lvKey(c.s, c.L)] ? 0 : openM();
@@ -3426,13 +3498,13 @@ var STEP_GROUPS = { a: 'รายงานผลตามค่าเกณฑ�
 function gapApplies(L) { return !!(L.gap || (L.action || '').trim() || (L.gsteps || []).length); }
 function stepState(L, m) {
   var st = [
-    { g: 'a', n: 1, ic: 'calendar', t: 'ความคืบหน้า', done: !L.steps.length || !/^(late|due)$/.test(lvStatus(L, m)) },
-    { g: 'a', n: 2, ic: 'report', t: 'ผลการดำเนินงาน', done: !!(L.narrative || '').trim() },
-    { g: 'a', n: 3, ic: 'folder', t: 'หลักฐาน', done: reqDocs(L).every(function (r) { return r.has; }) && (!L.mr.length || L.mr.some(function (r) { return r.evidence; })) }
+    { g: 'a', n: 1, k: 'text', ic: 'report', t: 'ผลการดำเนินงาน', done: !!(L.narrative || '').trim() },
+    { g: 'a', n: 2, k: 'plan', ic: 'calendar', t: 'ผลตามแผน', done: !L.steps.length || !/^(late|due)$/.test(lvStatus(L, m)) },
+    { g: 'a', n: 3, k: 'docs', ic: 'folder', t: 'หลักฐาน', done: reqDocs(L).every(function (r) { return r.has; }) && (!L.mr.length || L.mr.some(function (r) { return r.evidence; })) }
   ];
   if (gapApplies(L)) st.push(
-    { g: 'b', n: 1, ic: 'trend', t: 'ความคืบหน้า', done: (L.gsteps || []).length > 0 && !/^(late|due)$/.test(gapStat(L, m)) },
-    { g: 'b', n: 2, ic: 'report', t: 'ผลการดำเนินงาน', done: !!(L.gapNote || '').trim() });
+    { g: 'b', n: 1, k: 'text', ic: 'report', t: 'ผลการดำเนินงาน', done: !!(L.gapNote || '').trim() },
+    { g: 'b', n: 2, k: 'plan', ic: 'trend', t: 'ผลตามแผน', done: (L.gsteps || []).length > 0 && !/^(late|due)$/.test(gapStat(L, m)) });
   return st;
 }
 // To-do items from the GAP part (kept out of the score: the score follows the criteria evidence only)
@@ -3819,7 +3891,7 @@ document.addEventListener('click', function (e) {
     store('unlock' + FY, UNLOCK); logIt((on2 ? 'ปลดล็อกผลเดือนก่อนหน้า ' : 'ล็อกผลเดือนก่อนหน้ากลับ ') + cu2.s.label + ' ระดับ ' + cu2.L.level);
     render(); return toast(on2 ? 'ปลดล็อกแล้ว ผู้รายงานแก้ย้อนหลังได้' : 'ล็อกกลับแล้ว', on2 ? 'undo' : 'lock');
   }
-  if (d.full != null) { var cf2 = curLv(), qf = d.full.split(':'), sf2 = spArr(cf2.L, qf[0])[+qf[1]]; if (sf2) bookStep(cf2, sf2, stTarget(sf2), cf2.s.label + ' ระดับ ' + cf2.L.level + ' ขั้นตอน ' + (+qf[1] + 1)); return; }
+  if (d.bk) return abClick(d.bk.split(':'));
   if (d.mt) return spEdit(b, d);
   if (d.act === 'add-step' || d.act === 'split-steps' || d.del != null) {
     var c5 = lvCtx(); if (!c5 || !canEdit(c5.I, c5.s)) return;
@@ -3871,8 +3943,8 @@ document.addEventListener('click', function (e) {
     if (d.act === 'aiw-close') { S.aiw = null; return render(); }
     if (d.act === 'aiw-copy' && w0 && w0.res) { (navigator.clipboard ? navigator.clipboard.writeText(w0.res.draft) : Promise.reject()).then(function () { toast('คัดลอกร่างแล้ว'); }, function () { toast('คัดลอกไม่ได้', 'alert'); }); return; }
     if (!canEdit(cw.I, cw.s)) return;
-    if (d.act === 'aiw-use' && w0 && w0.res) { var old = cw.L.narrative || ''; cw.L.narrative = w0.res.draft; savePatch(cw.s, cw.L); logIt('ใช้ร่างจากผู้ช่วยเขียน ' + cw.s.label + ' ระดับ ' + cw.L.level); S.aiw = { k: kw, undo: old }; render(); return toast('ใส่ร่างแล้ว · แทนที่ช่อง 【ระบุ】 ให้ครบก่อนส่งตรวจ', 'edit'); }
-    if (d.act === 'aiw-undo' && w0 && w0.undo != null) { cw.L.narrative = w0.undo; savePatch(cw.s, cw.L); S.aiw = null; render(); return toast('ย้อนกลับเป็นข้อความเดิมแล้ว', 'undo'); }
+    if (d.act === 'aiw-use' && w0 && w0.res) { var old = cw.L.narrative || ''; cw.L.narrative = w0.res.draft; savePatch(cw.s, cw.L); logIt('ใช้ร่างจากผู้ช่วยเขียน ' + cw.s.label + ' ระดับ ' + cw.L.level); S.aiw = { k: kw, undo: old }; autoBook(cw, 'st'); render(); return toast('ใส่ร่างแล้ว · แทนที่ช่อง 【ระบุ】 ให้ครบก่อนส่งตรวจ', 'edit'); }
+    if (d.act === 'aiw-undo' && w0 && w0.undo != null) { cw.L.narrative = w0.undo; savePatch(cw.s, cw.L); S.aiw = null; autoBook(cw, 'st'); render(); return toast('ย้อนกลับเป็นข้อความเดิมแล้ว', 'undo'); }
     if (d.act === 'aiw-run') {
       var gw = guideFor(cw.s, cw.L);
       S.aiw = { k: kw, busy: true }; render();
@@ -3954,12 +4026,13 @@ document.addEventListener('toggle', function (e) { if (e.target.matches && e.tar
 document.addEventListener('change', function (e) {
   if (e.target.dataset && e.target.dataset.act === 'pw-show') { ['pcur', 'pn1', 'pn2'].forEach(function (id) { var x = $('#' + id); if (x) x.type = e.target.checked ? 'text' : 'password'; }); return; }
   var t = e.target, d = t.dataset;
+  if (d.f === 'narrative' || d.f === 'gapNote') return autoBook(lvCtx(), d.f === 'gapNote' ? 'gs' : 'st');
   if (d.nm || d.mo || d.tg || d.un || d.cu || d.pl) return spEdit(t, d);
   if (d.cim || d.cid || d.cin) {
     var ci = lvCtx(), qi = (d.cim || d.cid || d.cin).split(':'), sti = ci.L.steps[+qi[0]], k = +qi[1], its = sti && checklist(ci.s, ci.L, sti);
     if (!its || !canEdit(ci.I, ci.s)) return render();
     var im = itemMonths(sti, its.length);
-    if (d.cid) { if (!repLive(S.month)) return render(); im.cd[k] = +t.value; bookItems(ci, sti, im.cd); logIt('ลงผลขั้นตอนย่อย ' + (k + 1) + ' ' + ci.s.label + ' ระดับ ' + ci.L.level + ': ' + (+t.value >= 0 ? 'เสร็จ ' + MONTHS[+t.value] : 'ยังไม่เสร็จ')); }
+    if (d.cid) { if (!repLive(S.month)) return render(); im.cd[k] = +t.value; bookItems(ci, sti, im.cd); if (+t.value < 0) sti.ab = 'man'; logIt('ลงผลขั้นตอนย่อย ' + (k + 1) + ' ' + ci.s.label + ' ระดับ ' + ci.L.level + ': ' + (+t.value >= 0 ? 'เสร็จ ' + MONTHS[+t.value] : 'ยังไม่เสร็จ')); }
     else if (!winOpen('plan')) { toast(winText('plan'), 'lock'); return render(); }
     else if (d.cim) { im.cm[k] = +t.value; sti.cm = im.cm; if (im.cm.some(function (x) { return x >= 0; })) { sti.plan = arr12(); im.cm.forEach(function (x) { if (x >= 0) sti.plan[x]++; }); } logIt('กำหนดเดือนเสร็จขั้นตอนย่อย ' + (k + 1) + ' ' + ci.s.label + ' ระดับ ' + ci.L.level); }
     else { sti.cn = sti.cn || its.slice(); sti.cn[k] = t.value.replace(/\s+/g, ' ').trim() || its[k]; }
