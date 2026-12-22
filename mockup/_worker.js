@@ -67,7 +67,7 @@ export default {
       if (path === '/api/line/webhook' && req.method === 'POST') return await lineWebhook(req, env, fy);
       // config check for setup: booleans only, never values
       if (path === '/api/line/webhook' && req.method === 'GET') return json({ secret: !!env.LINE_CHANNEL_SECRET, token: !!env.LINE_CHANNEL_TOKEN, addUrl: !!env.LINE_ADD_URL, cronKey: !!env.CRON_KEY });
-      if (/^\/api\/line\/(code|status|unlink|test)$/.test(path) && req.method === 'POST') return json(await lineApi(req, env, path.slice(10)));
+      if (/^\/api\/line\/(code|status|unlink|test|announce)$/.test(path) && req.method === 'POST') return json(await lineApi(req, env, path.slice(10)));
       if (path === '/api/notify' && req.method === 'POST') return json(await notify(req, env, fy));
       if (path === '/api/export' && req.method === 'GET') return await exportForm(req, env, fy);
       if (path === '/api/file' && req.method === 'POST') return json(await upload(req, env, fy));
@@ -1080,6 +1080,7 @@ async function lineApi(req, env, path) {
   const u = await me(req, env);
   if (!env.LINE_CHANNEL_TOKEN) fail(503, 'ยังไม่ได้ตั้งค่า LINE ในระบบ ติดต่อ กปม.');
   if (path === 'status') return lineStatus(env, u.id);
+  if (path === 'announce') return announce(req, env, u);
   const rows = await lineRows(env);
   if (path === 'code') {
     const live = new Set(rows.filter(r => r.exp > Date.now()).map(r => r.code));
@@ -1097,6 +1098,24 @@ async function lineApi(req, env, path) {
     return { ok: true };
   }
   fail(404, 'Not found');
+}
+// กปม. announcement to every linked reporter. Without send:true it only says who would get it.
+async function announce(req, env, u) {
+  if (u.role !== 'audit') fail(403, 'เฉพาะ กปม.');
+  const b = await req.json().catch(() => ({})), text = str(b.text), isRep = x => x.role === 'reporter', name = id => str(sys.users[id].name) || id;
+  const sys = await system(env), reps = Object.keys(sys.users).filter(id => rolesOf(sys.users[id]).some(isRep));
+  const links = (await lineRows(env)).filter(r => r.user && reps.includes(r.id));
+  if (b.send !== true) return { to: links.length, total: reps.length, names: links.map(r => name(r.id)) };
+  if (!text) fail(400, 'ยังไม่ได้พิมพ์ข้อความ');
+  if (text.length > 2000) fail(400, 'ข้อความยาวเกิน 2,000 ตัวอักษร');
+  if (!links.length) fail(409, 'ยังไม่มีผู้รายงานที่เชื่อมต่อ LINE');
+  // the text is part of the retry key: pressing send again the same day reaches only those who missed it
+  const res = await Promise.all(links.map(r => linePush(env, r.user, [plain('📢 ประกาศจาก กองประเมินผล\n\n' + text + '\n\n' + new URL(req.url).origin)], 'ann|' + todayIso() + '|' + text + '|' + r.id)
+    .then(() => '', e => { console.error('announce', r.id, e.message); return name(r.id); })));
+  const failed = res.filter(Boolean), sent = links.length - failed.length;
+  await logLine(env, u, `ส่งประกาศทาง LINE ถึงผู้รายงาน ${sent} คน${failed.length ? ' ไม่สำเร็จ ' + failed.length + ' คน' : ''}: ${text.replace(/\s+/g, ' ').slice(0, 120)}`);
+  if (!sent) fail(502, 'ส่ง LINE ไม่สำเร็จ ลองใหม่อีกครั้ง หรือตรวจโควตาข้อความของ LINE OA');
+  return { sent, failed };
 }
 const logLine = (env, u, what) => appendRows(env, env.SYSTEM_SHEET_ID, 'log!A:D', [[stamp(), u.id, label(u), what]]);
 

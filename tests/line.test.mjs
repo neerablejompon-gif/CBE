@@ -255,6 +255,17 @@ await ok('กปม. closing a plan window tells linked reporters at once', asyn
   const push = lineCalls.filter(c => c.path === '/v2/bot/message/push'); assert.equal(push.length, 1); assert.equal(push[0].body.to, 'U-rep');
   assert.match(push[0].body.messages[0].altText, /ปิดรับการกรอกแผนการดำเนินงาน/);
 });
+await ok('announcement: กปม. only, preview sends nothing, send reaches linked reporters once', async () => {
+  const a = await signIn('1000'), rep = await signIn('3002'), push = () => lineCalls.filter(c => c.path === '/v2/bot/message/push');
+  lineCalls.length = 0;
+  assert.equal((await post('/api/line/announce', rep, { text: 'x', send: true })).status, 403);
+  const p = await (await post('/api/line/announce', a, { text: 'สวัสดี' })).json(); assert.equal(p.to, 1); assert.equal(p.names.length, 1); assert.equal(push().length, 0);
+  assert.equal((await post('/api/line/announce', a, { text: ' ', send: true })).status, 400); assert.equal(push().length, 0);
+  const r = await (await post('/api/line/announce', a, { text: 'สวัสดี', send: true })).json(); assert.deepEqual(r, { sent: 1, failed: [] });
+  assert.equal(push()[0].body.to, 'U-rep'); assert.match(push()[0].body.messages[0].text, /กองประเมินผล\n\nสวัสดี\n\nhttps:/);
+  await post('/api/line/announce', a, { text: 'สวัสดี', send: true }); assert.equal(push()[1].retry, push()[0].retry); // LINE drops the repeat
+  assert.match(books.sys.log.at(-1).join(' '), /ส่งประกาศทาง LINE ถึงผู้รายงาน 1 คน/);
+});
 await ok('unlink clears the LINE user', async () => {
   const r2 = await signIn('3002'); await post('/api/line/unlink', r2);
   assert.equal(books.sys.line.find(r => r[0] === '3002')[1], '');
