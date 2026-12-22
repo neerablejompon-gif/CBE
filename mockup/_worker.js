@@ -106,7 +106,12 @@ function bkk() { return new Date(Date.now() + 7 * 3600e3); }
 const fyMonth = d => (d.getUTCMonth() + 3) % 12;
 function stamp() { const d = bkk(); return `${d.getUTCDate()} ${MONTHS[fyMonth(d)]} ${d.getUTCFullYear() + 543} ${d.toISOString().slice(11, 16)}`; }
 // Months before this one are closed; last month stays open until the 5th, its reporting deadline
-function openFrom() { const d = bkk(), m = fyMonth(d); return d.getUTCDate() <= 5 ? Math.max(0, m - 1) : m; }
+// cfg "rep" (set by กปม.) reopens earlier months until a day, e.g. { m: 0, to: '2027-01-05' } = report ต.ค.–ธ.ค. until 5 ม.ค. 2570
+// LINE reminders keep the normal cycle (call without st); edit checks and the page pass st
+function openFrom(st) {
+  const d = bkk(), m = fyMonth(d), base = d.getUTCDate() <= 5 ? Math.max(0, m - 1) : m, r = st && st.cfg && st.cfg.rep;
+  return r && Number.isInteger(r.m) && r.m >= 0 && r.to && d.toISOString().slice(0, 10) <= r.to ? Math.min(base, r.m) : base;
+}
 
 /* ---------- sign-in: employee ID + "cbe@ID", HMAC-signed session cookie ---------- */
 const SESSION = 'cbe_session', SESSION_HOURS = 8, MAX_FAILS = 5, LOCK_MS = 15 * 60e3;
@@ -452,7 +457,7 @@ async function boot(req, env, fy) {
   const lineInfo = !line ? { enabled: false } : { enabled: true, linked: !!(lr && str(lr[1])), at: lr && str(lr[1]) ? str(lr[2]) : '', addUrl: env.LINE_ADD_URL || '' };
   const data = {};
   codes.forEach((c, i) => { if (forms[i]) data[c] = forms[i].data; });
-  const api = { write: !!(env.GEMINI_API_KEY || env.AI), writeGemini: !!env.GEMINI_API_KEY, writeFree: env.GEMINI_TIER !== 'paid', me: { role: u.role, ind: u.ind, part: u.part, name: u.name, id: u.id, r: u.r, self: u.role === 'audit' ? u.self : [], roles: u.roles.map((x, i) => ({ r: i, label: roleLabel(x) })) }, state: stateFor(u, st), log, openFrom: openFrom(), line: lineInfo, pw: { must: u.mustChange } };
+  const api = { write: !!(env.GEMINI_API_KEY || env.AI), writeGemini: !!env.GEMINI_API_KEY, writeFree: env.GEMINI_TIER !== 'paid', me: { role: u.role, ind: u.ind, part: u.part, name: u.name, id: u.id, r: u.r, self: u.role === 'audit' ? u.self : [], roles: u.roles.map((x, i) => ({ r: i, label: roleLabel(x) })) }, state: stateFor(u, st), log, openFrom: openFrom(st), line: lineInfo, pw: { must: u.mustChange } };
   return `window.CBE_FORMS_${fy}=${JSON.stringify(data, hideRows)};\nwindow.CBE_API=${JSON.stringify(api)};`;
 }
 // FY2569 (closed year) and the indicator seed: the data.js built by tools/forms-to-json.ps1, kept as a Drive file
@@ -499,12 +504,12 @@ async function check(env, fy, u, st, op) {
     if (!own(u, op.k)) fail(403, 'แก้ไขได้เฉพาะส่วนที่รับผิดชอบ');
     if (!editable(st, u)) fail(409, 'รายงานนี้ส่งตรวจแล้ว แก้ไขได้เมื่อ กปม. ส่งกลับ');
     if (op.v && Array.isArray(op.v.res) && !op.k.endsWith('|self') && !st.unlock[op.k]) {
-      const old = st.patch[op.k] && st.patch[op.k].res || ((await findLevel(env, fy, op.k)).L || { steps: [] }).steps.map(x => x.result), from = openFrom();
+      const old = st.patch[op.k] && st.patch[op.k].res || ((await findLevel(env, fy, op.k)).L || { steps: [] }).steps.map(x => x.result), from = openFrom(st);
       op.v.res.forEach((r, si) => { for (let i = 0; i < from; i++) if ((+(r || [])[i] || 0) !== (+((old[si] || [])[i]) || 0)) fail(409, `ผลเดือน ${MONTHS[i]} ปิดรอบแล้ว ขอให้ กปม. ปลดล็อกเพื่อแก้ย้อนหลัง`); });
     }
     // steps the unit added (cs) and GAP steps (gs): booked months stay closed too, compared as monthly totals so adding or removing an empty step is fine
     if (op.v && !op.k.endsWith('|self') && !st.unlock[op.k]) {
-      const was = st.patch[op.k] || {}, from = openFrom(), tot = (a, i) => (Array.isArray(a) ? a : []).reduce((n, x) => n + (+((x && x.r) || [])[i] || 0), 0);
+      const was = st.patch[op.k] || {}, from = openFrom(st), tot = (a, i) => (Array.isArray(a) ? a : []).reduce((n, x) => n + (+((x && x.r) || [])[i] || 0), 0);
       ['cs', 'gs'].forEach(f => { if (Array.isArray(op.v[f])) for (let i = 0; i < from; i++) if (tot(op.v[f], i) !== tot(was[f], i)) fail(409, `ผลเดือน ${MONTHS[i]} ปิดรอบแล้ว ขอให้ กปม. ปลดล็อกเพื่อแก้ย้อนหลัง`); });
     }
     const prev = st.patch[op.k] || {};

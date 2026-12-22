@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-21.2">
+<meta name="cbe-build" content="2026-12-22.1">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -2366,6 +2366,23 @@ function partCard() {
       Object.keys(WIN_DEF).map(function (w) { return '<tr><td>' + WIN_DEF[w][0] + '</td>' + parts.map(function (k) { return '<td><input type="checkbox" data-cfgp="' + k + ':' + w + '" aria-label="เปิด' + WIN_DEF[w][0] + ' ' + k + '"' + ((P2[k] || {})[w] ? ' checked' : '') + dis + '></td>'; }).join('') + '</tr>'; }).join('') +
     '</tbody></table></div></div>';
 }
+// Report-results window: reopen earlier months (e.g. a whole quarter) until a set day; cfg key "rep" = { m, to }
+function repText() {
+  var r = CFG.rep, t = isoDay(new Date());
+  if (!r || !(r.m >= 0) || !r.to) return 'ปกติ: ลงผลได้เฉพาะเดือนปัจจุบัน (เดือนก่อนลงได้ถึงวันที่ 5)';
+  if (t > r.to) return 'หมดเวลาแล้วเมื่อ ' + isoTh(r.to) + ' · กลับเป็นรอบปกติ';
+  return 'เปิดให้ลงผล ' + MONTHS[r.m] + ' – ' + MONTHS[curMonth()] + ' ได้ถึง ' + isoTh(r.to);
+}
+function repCard() {
+  var r = CFG.rep || {}, on = r.m >= 0 && r.to && isoDay(new Date()) <= r.to, dis = FY !== CUR_FY ? ' disabled' : '';
+  return '<div class="panel glass c12 cfg-card"><div class="panel-head"><div><h2>' + ico('report', 18) + ' รอบรายงานผล (เปิดย้อนหลัง)</h2><p class="sub">ให้ผู้รายงานลงผลย้อนหลังได้หลายเดือน เช่น รายงานผลไตรมาส · ใช้กับทุกแบบฟอร์ม</p></div>' +
+      chip({ t: on ? 'เปิดย้อนหลังอยู่' : 'รอบปกติ', c: on ? 'ok' : 'mute', i: on ? 'edit' : 'clock' }) + '</div>' +
+    '<div class="cfg-dates"><label><span class="label">ลงผลได้ตั้งแต่เดือน</span><select class="input" data-cfgr="m"' + dis + '><option value="">– ไม่เปิดย้อนหลัง –</option>' +
+      MONTHS.slice(0, curMonth() + 1).map(function (n, i) { return '<option value="' + i + '"' + (r.m === i ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>' +
+      '<label><span class="label">ถึงวันที่</span><input class="input" type="date" data-cfgr="to" value="' + (r.to || '') + '"' + dis + '></label></div>' +
+    '<p class="cfg-state ' + (on ? 'ok' : 'mute') + '">' + ico(on ? 'check' : 'clock', 15) + repText() + '</p>' +
+    '<p class="small muted" style="margin:0">' + ico('info', 13) + ' หลังวันที่กำหนด ระบบกลับเป็นรอบปกติเอง · เดือนที่ปิดแล้วแก้ได้เฉพาะเมื่อ กปม. ปลดล็อกรายระดับ</p></div>';
+}
 function vConfig() {
   var cards = Object.keys(WIN_DEF).map(function (k) {
     var w = win(k), on = winOpen(k), dis = FY !== CUR_FY ? ' disabled' : '';
@@ -2378,7 +2395,7 @@ function vConfig() {
       '<p class="small muted" style="margin:0">' + ico('info', 13) + ' เว้นวันที่ว่าง = ไม่จำกัดช่วงเวลา · ผลรายเดือนลงได้ตามรอบรายงานเสมอ ไม่ขึ้นกับการตั้งค่านี้</p></div>';
   }).join('');
   return '<section class="view"><div><div class="eyebrow">ระบบ · ปีบัญชี ' + FY + '</div><h1>Config การกรอกแผน</h1><p class="lead">กำหนดการเปิด/ปิด และช่วงเวลาที่ผู้รายงานกรอกหรือแก้ไขแผนรายเดือนได้ การเปลี่ยนแปลงมีผลทันทีกับผู้รายงานทุกตัวชี้วัด และบันทึกใน Audit trail</p></div>' +
-    '<div class="grid">' + cards + partCard() + '</div></section>';
+    '<div class="grid">' + cards + repCard() + partCard() + '</div></section>';
 }
 
 function vLogin() {
@@ -3119,7 +3136,7 @@ function vReport(I) {
   var stepper = '<div class="stepper2">' + grp('a') + grp('b') + '</div>';
   var body;
   // Progress: the reporter states the running total (or ticks activities); the system books the increase into the report month
-  var live = ed && S.month === curMonth(), ldis = live ? '' : ' disabled', pe = ed && winOpen('plan');
+  var live = ed && repLive(S.month), ldis = live ? '' : ' disabled', pe = ed && winOpen('plan');
   if (sx.g === 'a' && sx.n === 1) body = spList(s, L, 'st', ed, false);
   else if (sx.g === 'a' && sx.n === 3) body = '<div class="mr">' + (L.mr.length ? L.mr.map(function (r, i) {
       return '<div class="mr-row' + (r.has ? ' has' : '') + '"' + (ed ? ' data-drop="' + i + '"' : '') + '><button class="check" role="checkbox" aria-checked="' + r.has + '" data-mr="' + i + '" aria-label="มีเอกสาร"' + dis + '>' + (r.has ? ico('check', 16) : '') + '</button><div style="min-width:0"><p>' + esc(r.req) + '</p>' +
@@ -3308,7 +3325,7 @@ function itemMonths(stp, n) {
 }
 // planMode: the plan pages (choose months, add/split steps, wording); otherwise the report page (plan read-only, results in)
 function spList(s, L, kind, ed, planMode) {
-  var list = spArr(L, kind), m = S.month, unl = !!UNLOCK[lvKey(s, L)], pe = planMode && ed && winOpen(spWin(kind)), live = !planMode && ed && m === curMonth(), C = cols(), mo = gran() === 'm';
+  var list = spArr(L, kind), m = S.month, unl = !!UNLOCK[lvKey(s, L)], pe = planMode && ed && winOpen(spWin(kind)), live = !planMode && ed && repLive(m), C = cols(), mo = gran() === 'm';
   var splitSrc = kind === 'gs' ? L.action : L.criteria, parts = splitCriteria(splitSrc), split = parts.length && !list.some(function (x) { return x.src === 'crit'; });
   var cards = list.map(function (st, si) {
     var tg = stTarget(st), cp = cum(st.plan, m), cr = cum(st.result, m), prev = m ? cum(st.result, m - 1) : 0, add = st.result[m] || 0, items = kind === 'st' && !st.custom ? checklist(s, L, st) : null, key = kind + ':' + si;
@@ -3331,7 +3348,7 @@ function spList(s, L, kind, ed, planMode) {
         return '<div class="sp-item' + (done ? ' on' : '') + '"><span class="qi num">' + (k + 1) + '</span>' +
           (pe ? '<input class="input" data-cin="' + si + ':' + k + '" value="' + esc(nv) + '" aria-label="ชื่อขั้นตอนย่อยที่ ' + (k + 1) + '">' : '<span class="sp-itxt">' + esc(nv) + '</span>') +
           (!planMode ? '<span class="small muted">' + (im.cm[k] >= 0 ? 'กำหนดเสร็จ ' + MONTHS[im.cm[k]] : 'ไม่ได้กำหนดเดือน') + '</span>' : '') + (!planMode ? '' : '<select data-cim="' + si + ':' + k + '" aria-label="กำหนดเสร็จของขั้นตอนย่อยที่ ' + (k + 1) + '"' + (pe ? '' : ' disabled') + '><option value="-1">กำหนดเสร็จ: –</option>' + MONTHS.map(function (mm, i) { return '<option value="' + i + '"' + (im.cm[k] === i ? ' selected' : '') + '>กำหนดเสร็จ ' + mm + '</option>'; }).join('') + '</select>') +
-          (planMode ? '' : '<select data-cid="' + si + ':' + k + '" aria-label="ผลของขั้นตอนย่อยที่ ' + (k + 1) + '"' + (live && !lockD ? '' : ' disabled') + '><option value="-1">ยังไม่เสร็จ</option><option value="' + (done ? im.cd[k] : curMonth()) + '"' + (done ? ' selected' : '') + '>เสร็จแล้ว (' + MONTHS[done ? im.cd[k] : curMonth()] + ')</option></select>') + '</div>';
+          (planMode ? '' : '<select data-cid="' + si + ':' + k + '" aria-label="ผลของขั้นตอนย่อยที่ ' + (k + 1) + '"' + (live && !lockD ? '' : ' disabled') + '><option value="-1">ยังไม่เสร็จ</option><option value="' + (done ? im.cd[k] : S.month) + '"' + (done ? ' selected' : '') + '>เสร็จแล้ว (' + MONTHS[done ? im.cd[k] : S.month] + ')</option></select>') + '</div>';
       }).join('') + '</div>';
     } else if (planMode) entry = '';
     else {
@@ -3354,7 +3371,7 @@ function spList(s, L, kind, ed, planMode) {
   var where = kind === 'gs' ? 'แผนปรับปรุง GAP' : 'แผนการดำเนินงาน', goTab = kind === 'gs' ? 'gap' : 'plan';
   var head = planMode ? (pe ? '<p class="small ok" style="margin:0 0 10px">' + ico('edit', 13) + ' ' + winText(spWin(kind)) + ' · กดเลือกเดือนที่ดำเนินงาน ระบบกระจายเป้าให้ (ปรับตัวเลขรายเดือนในแถว "แผน" ได้)</p>' : ed ? '<p class="small muted" style="margin:0 0 10px">' + ico('lock', 13) + ' ' + WIN_DEF[spWin(kind)][0] + ': ' + winText(spWin(kind)) + ' · ดูได้อย่างเดียว</p>' : '')
     : '<div class="sp-note">' + ico('calendar', 15) + '<span>แผนและขั้นตอนมาจากหน้า <b>' + where + '</b>' + (ed ? ' · หน้านี้ใช้ลงผล' : '') + '</span><button class="btn sm" data-tab="' + goTab + '" data-pick="' + esc(s.uid) + '|' + L.level + '">' + (ed && winOpen(spWin(kind)) ? ico('edit', 14) + 'แก้ไขแผน' : ico('chev', 14) + 'ดูแผน') + '</button></div>' +
-      (ed && !live ? '<p class="small warn" style="margin:0 0 10px">' + ico('lock', 13) + ' ลงผลได้เฉพาะรอบรายงานปัจจุบัน (' + MONTHS[curMonth()] + ') · เดือนอื่นดูได้อย่างเดียว</p>' : '');
+      (ed && !live ? '<p class="small warn" style="margin:0 0 10px">' + ico('lock', 13) + ' ลงผลได้เฉพาะรอบรายงานที่เปิดอยู่ (' + repRange() + ') · เดือนอื่นดูได้อย่างเดียว</p>' : '');
   var tools = pe ? '<div class="step-tools"><button class="btn sm" data-act="add-step" data-kind="' + kind + '">' + ico('plus', 15) + 'เพิ่มขั้นตอน</button>' +
     (split ? '<button class="btn sm" data-act="split-steps" data-kind="' + kind + '">' + ico('list', 15) + (kind === 'gs' ? 'แตกขั้นตอนจากแนวทางปรับปรุง' : 'แตกขั้นตอนจากค่าเกณฑ์') + ' (' + parts.length + ' ข้อ)</button>' : '') + '</div>' : '';
   if (split && pe) tools = tools.replace('data-act="split-steps"', 'data-act="split-steps" data-n="' + parts.length + '"');
@@ -3366,7 +3383,7 @@ function spList(s, L, kind, ed, planMode) {
 // Running total in → the increase is booked into the report month (same rule for every kind of step)
 function bookStep(c, st, total, what) {
   var m = S.month, prev = m ? cum(st.result, m - 1) : 0;
-  if (!canEdit(c.I, c.s) || m !== curMonth()) return false;
+  if (!canEdit(c.I, c.s) || !repLive(m)) return false;
   if (st.mode === 'pct') total = Math.min(100, total);
   if (total < prev) {
     if (!UNLOCK[lvKey(c.s, c.L)]) { toast('ยอดสะสมต่ำกว่าที่ลงไว้ถึงเดือนก่อน (' + prev + ') · ติดต่อ กปม. เพื่อปลดล็อกเดือนก่อนหน้า', 'alert'); render(); return false; }
@@ -3378,9 +3395,10 @@ function bookStep(c, st, total, what) {
     render(); refreshSteps(); toast('แก้ผลย้อนหลังแล้ว: ' + fixed.join(', '), 'undo');
     return true;
   }
-  var inc = Math.round((total - prev) * 100) / 100;
-  st.result[m] = inc;
-  for (var i = m + 1; i < 12; i++) st.result[i] = 0;
+  var inc = Math.round((total - prev) * 100) / 100, cur = curMonth(), C = [], run = 0, pc = prev, nc = total;
+  for (var i = 0; i < 12; i++) { run += +st.result[i] || 0; C[i] = run; }
+  // earlier open month (e.g. quarterly catch-up): later months keep their running totals unless this one now exceeds them; months after now stay empty
+  for (var j = m; j < 12; j++) { nc = j === m ? total : j <= cur ? Math.max(C[j], total) : nc; st.result[j] = Math.round((nc - pc) * 100) / 100; pc = nc; }
   savePatch(c.s, c.L);
   logIt('ลงผลอัตโนมัติ ' + what + ': ยอดสะสม ' + total + ' → ' + MONTHS[m] + ' +' + inc);
   render(); refreshSteps();
@@ -3395,7 +3413,14 @@ function bookItems(c, st, cd) {
   for (var i = from; i < 12; i++) st.result[i] = cd.filter(function (x) { return x === i; }).length;
   st.cd = cd; st.chk = cd.map(function (x) { return x >= 0; });
 }
-function openM() { return API && typeof API.openFrom === 'number' ? API.openFrom : new Date().getDate() <= 5 ? Math.max(0, curMonth() - 1) : curMonth(); }
+function openM() {
+  if (API && typeof API.openFrom === 'number') return API.openFrom;
+  var base = new Date().getDate() <= 5 ? Math.max(0, curMonth() - 1) : curMonth(), r = CFG.rep;
+  return r && r.m >= 0 && r.to && isoDay(new Date()) <= r.to ? Math.min(base, r.m) : base;
+}
+// Months a reporter may book results into: the open months up to now (normally just the current report month)
+function repLive(m) { return FY === CUR_FY && m >= Math.min(openM(), curMonth()) && m <= curMonth(); }
+function repRange() { var a = Math.min(openM(), curMonth()), b = curMonth(); return a === b ? MONTHS[b] : MONTHS[a] + ' – ' + MONTHS[b]; }
 // A level reports in two parts: against the criteria (3 steps), then against its GAP improvement plan (2 steps, only when it has a GAP)
 var STEP_GROUPS = { a: 'รายงานผลตามค่าเกณฑ์', b: 'รายงานผลตามแผนปรับปรุง GAP' };
 function gapApplies(L) { return !!(L.gap || (L.action || '').trim() || (L.gsteps || []).length); }
@@ -3934,7 +3959,7 @@ document.addEventListener('change', function (e) {
     var ci = lvCtx(), qi = (d.cim || d.cid || d.cin).split(':'), sti = ci.L.steps[+qi[0]], k = +qi[1], its = sti && checklist(ci.s, ci.L, sti);
     if (!its || !canEdit(ci.I, ci.s)) return render();
     var im = itemMonths(sti, its.length);
-    if (d.cid) { if (S.month !== curMonth()) return render(); im.cd[k] = +t.value; bookItems(ci, sti, im.cd); logIt('ลงผลขั้นตอนย่อย ' + (k + 1) + ' ' + ci.s.label + ' ระดับ ' + ci.L.level + ': ' + (+t.value >= 0 ? 'เสร็จ ' + MONTHS[+t.value] : 'ยังไม่เสร็จ')); }
+    if (d.cid) { if (!repLive(S.month)) return render(); im.cd[k] = +t.value; bookItems(ci, sti, im.cd); logIt('ลงผลขั้นตอนย่อย ' + (k + 1) + ' ' + ci.s.label + ' ระดับ ' + ci.L.level + ': ' + (+t.value >= 0 ? 'เสร็จ ' + MONTHS[+t.value] : 'ยังไม่เสร็จ')); }
     else if (!winOpen('plan')) { toast(winText('plan'), 'lock'); return render(); }
     else if (d.cim) { im.cm[k] = +t.value; sti.cm = im.cm; if (im.cm.some(function (x) { return x >= 0; })) { sti.plan = arr12(); im.cm.forEach(function (x) { if (x >= 0) sti.plan[x]++; }); } logIt('กำหนดเดือนเสร็จขั้นตอนย่อย ' + (k + 1) + ' ' + ci.s.label + ' ระดับ ' + ci.L.level); }
     else { sti.cn = sti.cn || its.slice(); sti.cn[k] = t.value.replace(/\s+/g, ' ').trim() || its[k]; }
@@ -3949,6 +3974,14 @@ document.addEventListener('change', function (e) {
     if (!P2[q4[0]].plan && !P2[q4[0]].gap) delete P2[q4[0]];
     store('cfg' + FY, CFG); logIt((t.checked ? 'เปิด' : 'ปิด') + 'การกรอก' + WIN_DEF[q4[1]][0] + ' เฉพาะแบบฟอร์ม ' + q4[0] + ' (กรณีพิเศษ)');
     toast((t.checked ? 'เปิด' : 'ปิด') + WIN_DEF[q4[1]][0] + ' ให้ ' + q4[0] + ' แล้ว · ไม่แจ้งเตือน LINE', t.checked ? 'check' : 'lock'); return render();
+  }
+  if (d.cfgr) {
+    if (!isAudit() || FY !== CUR_FY) return render();
+    var R = CFG.rep = Object.assign({}, CFG.rep);
+    if (d.cfgr === 'm') { if (t.value === '') delete R.m; else R.m = +t.value; } else R.to = t.value;
+    if (!(R.m >= 0) && !R.to) delete CFG.rep;
+    store('cfg' + FY, CFG); logIt('ตั้งค่ารอบรายงานผล: ' + repText());
+    toast(repText(), 'check'); return render();
   }
   if (d.cfg) {
     if (!isAudit() || FY !== CUR_FY) return render();
