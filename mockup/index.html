@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-22.5">
+<meta name="cbe-build" content="2026-12-22.6">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -1424,6 +1424,32 @@ td, th, .trow, .pl td, .doc, .lib-head { border-color: var(--hair-in) !important
 ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 ::-webkit-scrollbar-corner { background: transparent; }
 .side ::-webkit-scrollbar-thumb, .side::-webkit-scrollbar-thumb { background-color: rgba(255,255,255,.22); }
+/* ===== sign-in: Christmas decoration (15–31 ธ.ค. every year, see xmasOn) ===== */
+.signin.xm { overflow: hidden; overflow: clip; padding-top: 76px; }
+@media (max-height: 760px) { .signin.xm { padding-top: 60px; padding-bottom: 16px; } }
+.xm-snow { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.xm-snow i { position: absolute; top: -12px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%; background: #fff; opacity: var(--o); animation: xmfall var(--d) linear var(--w) infinite; will-change: transform; }
+@keyframes xmfall { 25% { transform: translate3d(var(--a), 27vh, 0); } 50% { transform: translate3d(0, 54vh, 0); } 75% { transform: translate3d(var(--a), 81vh, 0); } to { transform: translate3d(0, 108vh, 0); } }
+.signin.xm .lg-shell { position: relative; z-index: 1; }
+.xm-cap { position: absolute; z-index: 2; left: -7px; right: -7px; top: -24px; width: calc(100% + 14px); height: 62px; pointer-events: none; overflow: visible; filter: drop-shadow(0 5px 6px rgba(6, 22, 80, .28)); }
+.xm-climb, .xm-peek { position: absolute; pointer-events: none; }
+/* climber: the track is as tall as the card, he hangs at its top end; "from" starts him lower down */
+.xm-climb { z-index: 3; top: -52px; bottom: 24px; right: -94px; width: 124px; animation: xmclimb 9s linear both; }
+.xm-climb svg { display: block; width: 124px; height: 155px; overflow: visible; }
+@keyframes xmclimb { from { transform: translateY(calc(100% - 155px)); } }
+.xm-climb .a1 { transform-origin: 52px 78px; animation: xmstep .9s ease-in-out 10, xmwave 5s ease-in-out 9.2s infinite; }
+.xm-climb .l2 { animation: xmstep .9s ease-in-out 10; }
+.xm-climb .a2, .xm-climb .l1 { animation: xmstep .9s ease-in-out -.45s 10; }
+.xm-climb .bd { transform-origin: 60px 90px; animation: xmsway .9s ease-in-out 10; }
+@keyframes xmstep { 0%, 100% { transform: translateY(5px); } 50% { transform: translateY(-7px); } }
+@keyframes xmsway { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2.5deg); } }
+@keyframes xmwave { 0%, 32%, 100% { transform: none; } 6%, 18% { transform: rotate(12deg); } 12%, 24% { transform: rotate(-22deg); } }
+.xm-peek { display: none; z-index: 1; left: 50%; bottom: 100%; width: 96px; height: 78px; margin-left: 40px; margin-bottom: 9px; overflow: hidden; }
+.xm-peek svg { display: block; width: 96px; height: 84px; animation: xmpeek 9s ease-in-out .8s infinite both; }
+@keyframes xmpeek { 0%, 100% { transform: translateY(84px); } 9%, 88% { transform: none; } 12% { transform: translateY(5px); } }
+@media (max-width: 1160px) { .xm-climb { display: none; } .xm-peek { display: block; } }
+@media (max-width: 900px) { .signin.xm { padding-top: 104px; } .xm-snow i:nth-child(2n) { display: none; } }
+@media (prefers-reduced-motion: reduce) { .xm-snow { display: none; } }
 </style>
 </head>
 <body>
@@ -2438,12 +2464,39 @@ function vConfig() {
     '<div class="grid">' + cards + repCard() + partCard() + (FY === CUR_FY ? annCard() : '') + '</div></section>';
 }
 
+/* Christmas decoration on the sign-in page: 15–31 ธ.ค. (visitor's clock), no assets, decorative only */
+function xmasOn(d) { return d.getMonth() === 11 && d.getDate() >= 15; }
+function xmasSnow() {
+  var h = '';
+  for (var i = 0; i < 44; i++) {
+    var r = function (k) { var v = Math.sin((i + 1) * k) * 43758.5; return v - Math.floor(v); }, z = r(3.7), d = 17 - z * 8;
+    h += '<i style="--x:' + (r(12.9) * 100).toFixed(1) + '%;--s:' + (3 + z * 6).toFixed(1) + 'px;--o:' + (.4 + z * .5).toFixed(2) + ';--a:' + (r(7.3) * 60 - 30).toFixed(0) + 'px;--d:' + d.toFixed(1) + 's;--w:-' + (r(5.1) * d).toFixed(1) + 's"></i>';
+  }
+  return '<div class="xm-snow" aria-hidden="true">' + h + '</div>';
+}
+var XM_HEAD = '<path d="M39 40 Q42 14 66 14 Q88 16 91 44 L82 47 Q78 34 72 34 L72 42 Z" fill="#E0263C"/><path d="M66 14 Q88 16 91 44 L85 46 Q82 24 62 15 Z" fill="#B8142B"/><circle cx="87" cy="49" r="7.5" fill="#fff"/>' +
+  '<ellipse cx="56" cy="50" rx="17" ry="16" fill="#FFD3B5"/><path d="M38 51 Q36 80 55 83 Q76 81 74 51 Q68 58 56 57 Q44 58 38 51 Z" fill="#fff"/><path d="M44 58 Q50 53 55 58 Q61 53 67 58 Q61 65 55 61 Q49 65 44 58 Z" fill="#E9F1FF"/>' +
+  '<rect x="35" y="35" width="42" height="11" rx="5.5" fill="#fff"/><circle cx="49" cy="50" r="2.1" fill="#2A2140"/><circle cx="62" cy="50" r="2.1" fill="#2A2140"/><circle cx="55" cy="54.5" r="3.2" fill="#FF9E86"/><circle cx="43.5" cy="54" r="2.8" fill="#FF9E9E" opacity=".6"/><circle cx="68" cy="54" r="2.8" fill="#FF9E9E" opacity=".6"/>';
+function xmasCard() {
+  var cap = '<svg class="xm-cap" viewBox="0 0 454 62" preserveAspectRatio="none" aria-hidden="true"><path d="M3 50 Q-3 26 24 19 Q62 4 108 13 Q150 -1 206 9 Q262 -3 312 10 Q356 1 398 13 Q440 14 452 36 Q457 56 446 57 Q437 56 434 43 Q424 33 408 37 Q398 53 386 40 Q360 32 334 39 Q322 50 308 38 Q272 31 244 39 Q230 57 216 40 Q180 31 150 38 Q136 48 122 38 Q92 32 66 39 Q54 53 42 41 Q26 36 21 47 Q18 60 11 60 Q5 60 3 50 Z" fill="#fff"/>' +
+    '<path d="M22 38 Q60 28 110 34 Q160 26 214 34 Q270 26 312 34 Q360 27 400 33 Q428 31 440 42" fill="none" stroke="#C9DCFF" stroke-width="3" stroke-linecap="round" opacity=".75"/></svg>';
+  var climb = '<div class="xm-climb" aria-hidden="true"><svg viewBox="0 0 124 155"><g class="bd"><path d="M74 62 Q70 54 78 52 L98 52 Q105 55 100 62 Q122 78 116 104 Q108 122 84 116 Q66 108 74 62 Z" fill="#A96B35"/><path d="M75 61 Q87 66 100 61" fill="none" stroke="#F6C445" stroke-width="4" stroke-linecap="round"/><rect x="80" y="38" width="15" height="15" rx="2" fill="#2FA66A" transform="rotate(12 87 45)"/><path d="M86 37 L89.5 53 M79.5 47 L95 43.5" stroke="#FFE08A" stroke-width="2.6"/></g>' +
+    '<g class="l1"><path d="M66 112 Q58 130 44 136" fill="none" stroke="#B8142B" stroke-width="16" stroke-linecap="round"/><path d="M43 127 L38 146 Q26 150 24 141 Q25 133 34 128 Z" fill="#241C33" stroke="#241C33" stroke-width="3" stroke-linejoin="round"/><path d="M47 126 L42 145" stroke="#fff" stroke-width="7" stroke-linecap="round"/></g>' +
+    '<g class="bd"><ellipse cx="64" cy="94" rx="26" ry="29" fill="#E0263C"/><path d="M40 101 Q64 112 90 99 L89 107 Q64 120 42 109 Z" fill="#241C33"/><rect x="50" y="103" width="13" height="12" rx="2.5" fill="none" stroke="#F6C445" stroke-width="3"/></g>' +
+    '<g class="l2"><path d="M56 112 Q48 112 42 114" fill="none" stroke="#E0263C" stroke-width="16" stroke-linecap="round"/><path d="M39 105 L35 124 Q23 127 21 118 Q22 110 31 106 Z" fill="#241C33" stroke="#241C33" stroke-width="3" stroke-linejoin="round"/><path d="M43 105 L39 123" stroke="#fff" stroke-width="7" stroke-linecap="round"/></g>' +
+    '<g class="bd">' + XM_HEAD + '</g>' +
+    '<g class="a2"><path d="M60 88 Q46 94 36 88" fill="none" stroke="#C81C33" stroke-width="13" stroke-linecap="round"/><path d="M35 81 L33 94" stroke="#fff" stroke-width="7" stroke-linecap="round"/><circle cx="25" cy="86" r="7.5" fill="#2FA66A"/></g>' +
+    '<g class="a1"><path d="M52 78 Q36 76 30 62" fill="none" stroke="#E0263C" stroke-width="13" stroke-linecap="round"/><path d="M23 62 L35 57" stroke="#fff" stroke-width="7" stroke-linecap="round"/><circle cx="25" cy="50" r="7.5" fill="#2FA66A"/><circle cx="31" cy="50" r="3.5" fill="#2FA66A"/></g></svg></div>';
+  var peek = '<div class="xm-peek" aria-hidden="true"><svg viewBox="8 8 96 84"><path d="M30 92 Q32 74 56 74 Q82 74 84 92 Z" fill="#E0263C"/>' + XM_HEAD + '<g fill="#2FA66A"><circle cx="25" cy="83" r="8"/><circle cx="88" cy="83" r="8"/></g><path d="M18 91 H32 M81 91 H95" stroke="#fff" stroke-width="7" stroke-linecap="round"/></svg></div>';
+  return peek + cap + climb;
+}
 function vLogin() {
-  return '<main class="signin"><div class="lg-bg" aria-hidden="true"><i class="o1"></i><i class="o2"></i><i class="o3"></i><b></b></div><div class="lg-shell">' +
+  var xm = xmasOn(new Date());
+  return '<main class="signin' + (xm ? ' xm' : '') + '"><div class="lg-bg" aria-hidden="true"><i class="o1"></i><i class="o2"></i><i class="o3"></i><b></b></div>' + (xm ? xmasSnow() : '') + '<div class="lg-shell">' +
     '<section class="lg-hero" aria-label="เกี่ยวกับระบบ"><span class="lg-pill"><i></i>กองประเมินผล · การยางแห่งประเทศไทย</span>' +
       '<h1>รายงานผล<br>Core Business Enablers<br><em>ครบ 8 ตัวชี้วัด ในที่เดียว</em></h1>' +
       '<p class="lg-sub">กรอกแผน รายงานผล แนบหลักฐาน และติดตามคะแนนตามเกณฑ์ SE-AM</p>' + heroArt() + '</section>' +
-    '<form class="lg-card" id="loginForm" novalidate><img class="lg-card-logo" src="assets/cbe-logo.png" width="880" height="332" alt="CBE Core Business Enablers">' +
+    '<form class="lg-card" id="loginForm" novalidate>' + (xm ? xmasCard() : '') + '<img class="lg-card-logo" src="assets/cbe-logo.png" width="880" height="332" alt="CBE Core Business Enablers">' +
       '<div class="lg-brand"><p class="lg-sys">CBE Reporting System</p><p>ระบบรายงานผล Core Business Enablers</p></div><div class="lg-head"><h2>เข้าสู่ระบบ</h2></div>' +
       '<div><label class="lg-label" for="em">รหัสพนักงาน</label><div class="lg-input">' + ico('users', 19) + '<input id="em" inputmode="numeric" maxlength="4" autocomplete="username" placeholder="รหัส 4 หลัก" autofocus></div></div>' +
       '<div><label class="lg-label" for="pw">รหัสผ่าน</label><div class="lg-input">' + ico('lock', 19) + '<input id="pw" type="password" autocomplete="current-password" placeholder="••••••••">' +
