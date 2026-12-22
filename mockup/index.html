@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-22.3">
+<meta name="cbe-build" content="2026-12-22.4">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -1641,7 +1641,7 @@ function applyPatches() {
       s.legacy = s.kids.every(function (k) { return k.self == null; }) && P[s.uid + '|self'] != null; if (s.legacy) s.self = +P[s.uid + '|self']; }
     else if (P[s.uid + '|self'] != null) s.self = P[s.uid + '|self'];
     s.levels.forEach(function (L) { var p = P[lvKey(s, L)]; if (!p) return;
-      ['narrative', 'action', 'actionSrc', 'gapPct', 'gapNote', 'gapPlan', 'gapRes', 'gapUnit', 'remark', 'note'].forEach(function (k) { if (k in p) L[k] = p[k]; });
+      ['narrative', 'action', 'actionSrc', 'gapPct', 'gapNote', 'gapPlan', 'gapRes', 'gapUnit', 'remark', 'note', 'nx', 'gx'].forEach(function (k) { if (k in p) L[k] = p[k]; });
       if (p.mr) p.mr.forEach(function (m, i) { if (L.mr[i]) { L.mr[i].has = m[0]; L.mr[i].evidence = m[1]; L.mr[i].files = m[2] || []; } });
       L.steps = L.steps.filter(function (st) { return !st.custom; }); // applyPatches can run again after the server state loads
       if (p.res) p.res.forEach(function (r, i) { if (L.steps[i]) L.steps[i].result = r; });
@@ -1652,6 +1652,7 @@ function applyPatches() {
       if (p.cn) p.cn.forEach(function (n, i) { if (n && L.steps[i]) L.steps[i].cn = n; });
       if (p.cm) p.cm.forEach(function (n, i) { if (n && L.steps[i]) L.steps[i].cm = n; });
       if (p.cd) p.cd.forEach(function (n, i) { if (n && L.steps[i]) L.steps[i].cd = n; });
+      if (p.tx) p.tx.forEach(function (n, i) { if (L.steps[i]) { L.steps[i].tx = n ? n[0] : ''; L.steps[i].tw = !!(n && n[1]); } });
       if (p.ab) p.ab.forEach(function (n, i) { if (L.steps[i]) L.steps[i].ab = n || null; });
       if (p.cs) p.cs.forEach(function (c) { L.steps.push(subStep(c)); });
       if (p.gs) L.gsteps = p.gs.map(subStep);
@@ -1661,10 +1662,11 @@ function applyPatches() {
 }
 function savePatch(s, L) {
   L.gapPct = gapPctOf(L);
-  var fs = L.steps.filter(function (st) { return !st.custom; }), out = function (st) { return { n: st.name, u: st.unit, mo: st.mode, t: st.target, p: st.plan, r: st.result, src: st.src, ab: st.ab || undefined }; };
-  P[lvKey(s, L)] = { narrative: L.narrative, action: L.action, actionSrc: L.actionSrc, gapPct: L.gapPct, gapNote: L.gapNote, remark: L.remark, note: L.note,
+  if (L.nx != null) L.narrative = txJoin(L, 'st'); if (L.gx != null) L.gapNote = txJoin(L, 'gs');
+  var fs = L.steps.filter(function (st) { return !st.custom; }), out = function (st) { return { n: st.name, u: st.unit, mo: st.mode, t: st.target, p: st.plan, r: st.result, src: st.src, ab: st.ab || undefined, x: st.tx || undefined, xw: st.tw && st.tx ? 1 : undefined }; };
+  P[lvKey(s, L)] = { narrative: L.narrative, action: L.action, actionSrc: L.actionSrc, gapPct: L.gapPct, gapNote: L.gapNote, remark: L.remark, note: L.note, nx: L.nx == null ? undefined : L.nx, gx: L.gx == null ? undefined : L.gx,
     mr: L.mr.map(function (m) { return [m.has, m.evidence, m.files]; }), res: fs.map(function (st) { return st.result; }), plan: fs.map(function (st) { return st.plan; }), chk: fs.map(function (st) { return st.chk || null; }),
-    sn: fs.map(function (st) { return st.name0 && st.name !== st.name0 ? st.name : null; }), cn: fs.map(function (st) { return st.cn || null; }), cm: fs.map(function (st) { return st.cm || null; }), cd: fs.map(function (st) { return st.cd || null; }), ab: fs.map(function (st) { return st.ab || null; }),
+    sn: fs.map(function (st) { return st.name0 && st.name !== st.name0 ? st.name : null; }), cn: fs.map(function (st) { return st.cn || null; }), cm: fs.map(function (st) { return st.cm || null; }), cd: fs.map(function (st) { return st.cd || null; }), ab: fs.map(function (st) { return st.ab || null; }), tx: fs.map(function (st) { return st.tx ? [st.tx, st.tw ? 1 : 0] : null; }),
     cs: L.steps.filter(function (st) { return st.custom; }).map(out), gs: (L.gsteps || []).map(out) };
   store('patch' + FY, P);
   delete RUNS[s.uid.split('|')[0]];
@@ -1677,7 +1679,7 @@ function actSrc(L) { return ACT_SRC[L.actionSrc] ? L.actionSrc : 'own'; }
 // GAP plan/result: the unit sets its own monthly plan; % progress is derived from it (old slider values stay until a plan exists)
 function gapArr(L, k) { if (!Array.isArray(L[k]) || L[k].length !== 12) L[k] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; return L[k]; }
 /* ---- sub-plans: every step (form, split from the criterion, or added) has a monthly plan; levels and GAP plans weigh steps equally ---- */
-function subStep(c) { return { custom: true, src: c.src || 'own', name: c.n || '', unit: c.u || (c.mo === 'pct' ? '%' : 'ครั้ง'), mode: c.mo === 'pct' ? 'pct' : 'count', target: +c.t || 0, plan: arr12(c.p), result: arr12(c.r), ab: c.ab || null }; }
+function subStep(c) { return { custom: true, src: c.src || 'own', name: c.n || '', unit: c.u || (c.mo === 'pct' ? '%' : 'ครั้ง'), mode: c.mo === 'pct' ? 'pct' : 'count', target: +c.t || 0, plan: arr12(c.p), result: arr12(c.r), ab: c.ab || null, tx: c.x || '', tw: !!c.xw }; }
 function hasPlan(st) { return !!(sum(st.plan) || (!st.custom && st.target)); }
 // Month index of the last report whose deadline (5th of the next month) has passed; a shortfall after it is 'due', not yet 'late'
 function dueTo(m) { return Math.min(m, FY !== CUR_FY ? 11 : openM() - 1); }
@@ -1787,7 +1789,8 @@ function reqDocs(L) { return L.mr.filter(function (r) { return !/^เอกส�
 function lvIssues(L, m, monthly) {
   var out = [], ls = lvStatus(L, m);
   if (monthly ? ls === 'late' || ls === 'due' : ls !== 'done') out.push('ผลยังไม่ครบตามแผน');
-  if (!L.narrative) out.push('ยังไม่มีผลการดำเนินงาน');
+  if (!L.narrative) { if (!monthly || !notDue(L.steps, m)) out.push('ยังไม่มีผลการดำเนินงาน'); }
+  else if (monthly && txMiss(L, 'st', m).length) out.push('ยังกรอกผลไม่ครบทุกขั้นตอน');
   else if (L.narrative.indexOf('【') >= 0) out.push('ยังมีช่อง 【ระบุ】');
   if (reqDocs(L).some(function (r) { return !r.has; })) out.push('หลักฐานยังไม่ครบ');
   else if (L.mr.length && !L.mr.some(function (r) { return r.evidence; })) out.push('ยังไม่ระบุชื่อหลักฐาน'); // old forms list file names once per level
@@ -2203,7 +2206,7 @@ function lineCall(path, body) {
     .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'ไม่สำเร็จ'); return j; }); });
 }
 // Announcement to linked reporters (Config page): check the recipients first, then confirm
-var ANN_DRAFT = 'ระบบ CBE ปรับการรายงานผลใหม่ ไม่ต้องกรอกตัวเลขสะสมแล้ว\n• กรอก "ผลการดำเนินงาน" แล้วระบบจะลงผลในเดือนที่มีแผนให้อัตโนมัติ\n• หากขั้นตอนใดทำไม่ครบ ให้กด "ทำไม่ครบตามแผน" แล้วกรอกตัวเลขจริง ส่วนงานที่เป็นเช็กลิสต์ให้เลือก "ยังไม่เสร็จ"\n• ระดับที่กรอกข้อความไว้ก่อนแล้ว ให้กด "ทำครบตามแผน" ในแต่ละขั้นตอนที่ทำครบแล้ว\n• รายงานผลเดือน ต.ค.–ธ.ค. ได้ถึงวันที่ 5 มกราคม 2570';
+var ANN_DRAFT = 'ระบบ CBE ปรับการรายงานผลใหม่ ไม่ต้องกรอกตัวเลขสะสมแล้ว\n• กรอก "ผลการดำเนินงาน" แล้วระบบจะลงผลในเดือนที่มีแผนให้อัตโนมัติ\n• ระดับที่มีหลายขั้นตอน กรอกแยกทีละขั้นตอน เฉพาะขั้นตอนที่ถึงเดือนตามแผนแล้ว\n• หากขั้นตอนใดทำไม่ครบ ให้กด "ทำไม่ครบตามแผน" แล้วกรอกตัวเลขจริง ส่วนงานที่เป็นเช็กลิสต์ให้เลือก "ยังไม่เสร็จ"\n• ระดับที่กรอกข้อความไว้ก่อนแล้ว ให้กด "ทำครบตามแผน" ในแต่ละขั้นตอนที่ทำครบแล้ว\n• รายงานผลเดือน ต.ค.–ธ.ค. ได้ถึงวันที่ 5 มกราคม 2570';
 function annCard() {
   var a = S.ann || (S.ann = { text: isoDay(new Date()) <= '2027-01-05' ? ANN_DRAFT : '' }), c = a.check, ro = c || a.busy ? ' readonly' : '';
   return '<div class="panel glass c12 cfg-card"><div class="panel-head"><div><h2>' + ico('send', 18) + ' ประกาศทาง LINE</h2><p class="sub">ส่งถึงผู้รายงานทุกคนที่เชื่อมต่อ LINE แล้ว · ระบบใส่หัวข้อ "ประกาศจาก กองประเมินผล" และลิงก์ระบบให้เอง</p></div></div>' +
@@ -3145,16 +3148,16 @@ function vReport(I) {
   }).join('') + '</div>';
   // One step of the level is on screen at a time; S.step == null means "open the first unfinished step"
   var stSt = stepState(L, m);
-  if (S.step == null) { S.step = 0; for (var k = 0; k < stSt.length; k++) if (!stSt[k].done) { S.step = k; break; } }
+  if (S.step == null) { S.step = 0; for (var k = 0; k < stSt.length; k++) if (!stSt[k].done && !stSt[k].wait) { S.step = k; break; } }
   if (S.step > stSt.length - 1) S.step = stSt.length - 1;
   var cur = S.step, last = s.levels.indexOf(L) === s.levels.length - 1, sx = stSt[cur];
   var stBtn = function (x, i) {
-    return '<button class="stp' + (x.done ? ' done' : '') + '" role="tab" data-step="' + i + '"' + (i === cur ? ' aria-current="step" aria-selected="true"' : ' aria-selected="false"') + '><span class="n">' + (x.done ? ico('check', 15) : x.n) + '</span><span style="min-width:0"><b>' + x.t + '</b><small>' + (x.done ? 'เรียบร้อย' : 'ยังไม่ครบ') + '</small></span></button>';
+    return '<button class="stp' + (x.done ? ' done' : '') + '" role="tab" data-step="' + i + '"' + (i === cur ? ' aria-current="step" aria-selected="true"' : ' aria-selected="false"') + '><span class="n">' + (x.done ? ico('check', 15) : x.n) + '</span><span style="min-width:0"><b>' + x.t + '</b><small>' + (x.done ? 'เรียบร้อย' : x.wait ? 'ยังไม่ถึงกำหนด' : 'ยังไม่ครบ') + '</small></span></button>';
   };
   var grp = function (g) {
     var xs = []; stSt.forEach(function (x, i) { if (x.g === g) xs.push(stBtn(x, i)); });
     if (!xs.length) return '';
-    var dn = stSt.filter(function (x) { return x.g === g; }).every(function (x) { return x.done; });
+    var dn = stSt.filter(function (x) { return x.g === g && !x.wait; }), dn = dn.length > 0 && dn.every(function (x) { return x.done; });
     return '<div class="sgrp ' + g + (sx.g === g ? ' on' : '') + '"><div class="sgrp-h">' + ico(g === 'a' ? 'target' : 'trend', 15) + '<b>' + STEP_GROUPS[g] + '</b>' + (dn ? '<span class="chip ok">' + ico('check') + 'ครบ</span>' : '') + '</div><div class="stepper n' + xs.length + '" role="tablist" aria-label="' + STEP_GROUPS[g] + '">' + xs.join('') + '</div></div>';
   };
   var stepper = '<div class="stepper2">' + grp('a') + grp('b') + '</div>';
@@ -3169,16 +3172,16 @@ function vReport(I) {
     }).join('') + (ed ? '<p class="small muted" style="margin:2px 0 0">' + ico('info', 13) + ' PDF, Word, Excel, PowerPoint, JPG, PNG · ไม่เกิน 10 MB ต่อไฟล์ · ลากไฟล์มาวางบนรายการได้ · แนบแล้วระบบติ๊ก "มีเอกสาร" ให้</p>' : '')
     : '<div class="empty" style="padding:12px">ไม่มีรายการ Minimum Requirement</div>') + '</div>';
   else if (sx.g === 'a') body = '<div class="panel-head" style="margin-bottom:8px"><p class="sub" style="margin:0">เรียบเรียงตามค่าเกณฑ์ เพื่อนำไปกรอกในระบบ SEAM</p><button class="btn sm" data-act="copy">คัดลอก</button></div>' +
-      '<label class="sr" for="narr">ผลการดำเนินงาน</label><textarea id="narr" data-f="narrative" rows="9" placeholder="สิ่งที่ดำเนินการ ผลลัพธ์ และเอกสารอ้างอิง"' + dis + '>' + esc(L.narrative) + '</textarea>' + abHint(L, 'st', ed) + writePanel(s, L, ed) + guidePanel(s, L, ed) +
+      (txMulti(L, 'st') ? txBoxes(L, 'st', ed) : '<label class="sr" for="narr">ผลการดำเนินงาน</label><textarea id="narr" data-f="narrative" rows="9" placeholder="สิ่งที่ดำเนินการ ผลลัพธ์ และเอกสารอ้างอิง"' + dis + '>' + esc(L.narrative) + '</textarea>' + abHint(L, 'st', ed)) + writePanel(s, L, ed) + guidePanel(s, L, ed) +
       (aud || L.remark ? '<label class="label" for="rmk">ข้อสังเกต กปม.</label><textarea id="rmk" data-f="remark" rows="3" placeholder="เขียนข้อสังเกตถึงผู้รายงาน"' + (aud && !isSelfRv(I.code, s.part) ? '' : ' disabled') + '>' + esc(L.remark) + '</textarea>' : '');
   else if (sx.k === 'plan') body =
       '<label class="label">แนวทางปรับปรุง / กิจกรรม</label>' + ((L.action || '').trim() ? '<p class="act-ro">' + esc(L.action) + '</p>' : '<p class="small muted" style="margin:0">ยังไม่ระบุแนวทางปรับปรุง · กำหนดได้ที่หน้าแผนปรับปรุง GAP</p>') +
       spList(s, L, 'gs', ed, false);
   else {
     body = gapBox(L) + ((L.action || '').trim() ? '<p class="act-ro" style="margin:0 0 4px">' + esc(L.action) + '</p>' : '') +
-      '<label class="label" for="gn">รายงานผลการดำเนินงานตามแนวทางปรับปรุง</label><textarea id="gn" data-f="gapNote" rows="4" placeholder="สิ่งที่ดำเนินการแล้วตามแนวทางข้างต้น ผลที่ได้ และเอกสารอ้างอิง"' + dis + '>' + esc(L.gapNote) + '</textarea>' + abHint(L, 'gs', ed);
+      (txMulti(L, 'gs') ? txBoxes(L, 'gs', ed) : '<label class="label" for="gn">รายงานผลการดำเนินงานตามแนวทางปรับปรุง</label><textarea id="gn" data-f="gapNote" rows="4" placeholder="สิ่งที่ดำเนินการแล้วตามแนวทางข้างต้น ผลที่ได้ และเอกสารอ้างอิง"' + dis + '>' + esc(L.gapNote) + '</textarea>' + abHint(L, 'gs', ed));
   }
-  var req = stSt, reqDone = req.filter(function (x) { return x.done; }).length;
+  var req = stSt.filter(function (x) { return !x.wait; }), reqDone = req.filter(function (x) { return x.done; }).length;
   var nextLabel = cur < stSt.length - 1 ? (stSt[cur + 1].g !== sx.g ? 'ต่อ: รายงานผลตามแผน GAP' : 'ขั้นถัดไป') : !last ? 'ระดับ ' + (L.level + 1) : 'ประเด็นถัดไป';
   var savebar = '<div class="savebar glass" role="region" aria-label="สถานะการกรอก"><span class="grow">' + (ed ? '<span class="saved">' + ico('check', 15) + '<span class="saved-text">' + (S.savedAt ? 'บันทึกแล้ว ' + S.savedAt : 'บันทึกอัตโนมัติ') + '</span></span> · ' : '<span>' + ico('lock', 14) + ' ดูอย่างเดียว</span> · ') +
       'ระดับ ' + L.level + ' พร้อม <b class="num" id="lvReady" style="color:var(--ink)">' + reqDone + '/' + req.length + '</b> ขั้น</span>' +
@@ -3433,11 +3436,43 @@ function bookStep(c, st, total, what) {
   return true;
 }
 function resDiff(a, b) { return MONTHS.map(function (mm, i) { var d = Math.round(((+b[i] || 0) - (+a[i] || 0)) * 100) / 100; return d ? mm + ' ' + (d > 0 ? '+' : '−') + Math.abs(d) : ''; }).filter(Boolean).join(', '); }
+/* A level (or GAP plan) with two or more steps is reported step by step. st.tx = text of the step; L.nx / L.gx = text of the whole level;
+   L.narrative / L.gapNote stay the joined text that reviewers, AI, exports and the form sheet read. nx == null: written before this, as one text. */
+function txFree(L, kind) { return kind === 'gs' ? L.gx : L.nx; }
+function txMulti(L, kind) { return spArr(L, kind).length > 1 || txFree(L, kind) != null; }
+function txSetFree(L, kind, v) { L[kind === 'gs' ? 'gx' : 'nx'] = v; }
+function txInit(L, kind) { if (txFree(L, kind) == null) txSetFree(L, kind, (kind === 'gs' ? L.gapNote : L.narrative) || ''); }
+// st.tw: the whole-level text (an accepted AI draft) already covers this step, until the step is edited again
+function txJoin(L, kind) {
+  return [String(txFree(L, kind) || '').trim()].concat(spArr(L, kind).map(function (st, i) { var t = String(st.tx || '').trim(); return t && !st.tw ? 'ขั้นตอนที่ ' + (i + 1) + ': ' + t : ''; })).filter(Boolean).join('\n\n');
+}
+function notDue(list, m) { return list.some(function (st) { return sum(st.plan) > 0; }) && list.every(function (st) { return !cum(st.plan, m); }); }
+// Steps whose month has come and that have no text yet
+function txMiss(L, kind, m) {
+  if (!txMulti(L, kind) || (txFree(L, kind) == null && abText(L, kind))) return [];
+  var o = []; spArr(L, kind).forEach(function (st, i) { if (cum(st.plan, m) > 0 && !String(st.tx || '').trim()) o.push(i + 1); }); return o;
+}
+// Whole text replaced (AI draft, last year's text): the step texts stay, marked as covered. Returns what undo needs.
+function txReplace(L, v) {
+  var b4 = { n: L.narrative || '', nx: L.nx, tw: L.steps.map(function (st) { return st.tw; }) };
+  if (txMulti(L, 'st')) { L.nx = v; L.steps.forEach(function (st) { st.tw = !!st.tx; }); } L.narrative = v; return b4;
+}
+function txUndo(L, b4) { L.nx = b4.nx; L.narrative = b4.n; L.steps.forEach(function (st, i) { st.tw = b4.tw[i]; }); }
+function txBoxes(L, kind, ed) {
+  var m = S.month, dis = ed ? '' : ' disabled', free = txFree(L, kind), old = free == null, ft = old ? (kind === 'gs' ? L.gapNote : L.narrative) || '' : free;
+  return spArr(L, kind).map(function (st, i) {
+    var ms = planMonths(st), due = cum(st.plan, m) > 0, has = !!String(st.tx || '').trim(), id = 'tx' + kind + i;
+    var c = has ? ['ok', 'check', 'กรอกแล้ว'] : !ms.length ? ['mute', 'clock', 'ยังไม่กำหนดเดือน'] : !due ? ['mute', 'clock', 'ยังไม่ถึงกำหนด'] : ['warn', 'edit', 'ต้องกรอก'];
+    return '<div class="mstep sp"><div class="panel-head" style="margin-bottom:0"><label for="' + id + '" style="min-width:0"><b>ขั้นตอนที่ ' + (i + 1) + '</b> ' + esc(st.name || '') + '<br><span class="small muted">แผน ' + (ms.map(function (x) { return MONTHS[x]; }).join(' ') || '–') + '</span></label><span id="c' + id + '" data-due="' + (due ? 1 : 0) + '">' + chip({ c: c[0], i: c[1], t: c[2] }) + '</span></div>' +
+      '<textarea id="' + id + '" data-tx="' + kind + ':' + i + '" rows="' + (due || has ? 4 : 1) + '" placeholder="' + (due ? 'สิ่งที่ดำเนินการ ผลลัพธ์ และเอกสารอ้างอิงของขั้นตอนนี้' : ms.length ? 'ยังไม่ต้องกรอก · รายงานเมื่อถึงเดือน ' + MONTHS[ms[0]] : 'กำหนดเดือนที่หน้าแผนก่อน') + '"' + dis + '>' + esc(st.tx || '') + '</textarea>' + abHint(L, kind, ed, i) + '</div>';
+  }).join('') +
+    (ft || kind === 'st' ? '<label class="label" for="nx' + kind + '">' + (old && ft ? 'ข้อความเดิมของทั้งระดับ' : 'ข้อความรวมของทั้งระดับ (ไม่บังคับ)') + '</label><textarea id="nx' + kind + '" data-nx="' + kind + '" rows="' + (ft ? 6 : 2) + '" placeholder="ภาพรวมเพิ่มเติม หรือข้อความที่ผู้ช่วยเขียนเรียบเรียง"' + dis + '>' + esc(ft) + '</textarea><p class="small muted" style="margin:4px 0 0">' + ico('info', 13) + ' รายงานที่ กปม. เห็น = ข้อความนี้ ต่อด้วยผลรายขั้นตอน</p>' : '');
+}
 /* Results follow the written report: once the reporter writes ผลการดำเนินงาน, every step is booked as planned, in its planned months.
    st.ab: null = nothing yet · { r, cd } = booked from the text (the values before it, for undo) · 'ok' = confirmed by button · 'man' = the reporter enters the real figure */
 var AB_NOT = /ยังไม่|ยังมิได้|ไม่ได้ดำเนิน|ไม่แล้วเสร็จ|ไม่สำเร็จ|อยู่ระหว่าง|ล่าช้า|เลื่อน(?:ไป|การ|ออก)|ไม่(?:เป็นไป|ครบ)ตามแผน/; // a false alarm only costs one click
 function abText(L, kind) { return String((kind === 'gs' ? L.gapNote : L.narrative) || '').trim(); }
-function abWhy(t) { return !t ? 'empty' : t.indexOf('【') >= 0 ? 'blank' : AB_NOT.test(t) ? 'not' : t.length < 20 ? 'short' : ''; }
+function abWhy(t, min) { return !t ? 'empty' : t.indexOf('【') >= 0 ? 'blank' : AB_NOT.test(t) ? 'not' : t.length < (min || 20) ? 'short' : ''; }
 // Last month booked from the text: the report month chosen, never a month that has only just begun (day 1–5 still reports the month before)
 function autoEnd() { var c = curMonth(); return Math.min(S.month, new Date().getDate() <= 5 ? Math.max(Math.min(openM(), c), c - 1) : c); }
 function abMan(st, m) {
@@ -3463,11 +3498,13 @@ function abUndo(c, st, items) {
 }
 function abItems(c, st, kind) { return kind === 'st' && !st.custom ? checklist(c.s, c.L, st) : null; }
 // Called when the text is finished (field left / draft accepted). No re-render: the click that left the field must still land.
-function autoBook(c, kind) {
+function autoBook(c, kind, only) {
   if (!c || !c.L || !canEdit(c.I, c.s) || !repLive(S.month)) return;
-  var m = autoEnd(), why = abWhy(abText(c.L, kind)), on = [], off = 0, skip = 0;
+  if (only == null && txMulti(c.L, kind)) return; // several steps: each step's own text books that step
+  var m = autoEnd(), why = only == null ? abWhy(abText(c.L, kind)) : abWhy(String(spArr(c.L, kind)[only].tx || '').trim(), 10), on = [], off = 0, skip = 0;
   if (m < openM()) return;
   spArr(c.L, kind).forEach(function (st, si) {
+    if (only != null && si !== only) return;
     var items = abItems(c, st, kind), b4 = st.result.slice();
     if (abMan(st, m)) { if (!why) skip++; return; }
     if (why) { if (st.ab && st.ab.r) { abUndo(c, st, items); off++; } return; }
@@ -3476,15 +3513,17 @@ function autoBook(c, kind) {
   });
   var lbl = c.s.label + ' ระดับ ' + c.L.level + (kind === 'gs' ? ' แผนปรับปรุง GAP' : '');
   if (on.length || off) { savePatch(c.s, c.L); logIt((on.length ? 'ลงผลตามแผนอัตโนมัติ ' : 'ยกเลิกผลที่ลงอัตโนมัติ ') + lbl + (on.length ? ': ' + on.join(' · ') : '')); }
-  refreshSteps(); var h = document.getElementById('abHint'); if (h) h.outerHTML = abHint(c.L, kind, true);
+  refreshSteps(); var h = document.getElementById('abHint' + (only == null ? '' : only)); if (h) h.outerHTML = abHint(c.L, kind, true, only);
   if (on.length) toast('ลงผลตามแผนให้แล้ว ' + on.length + ' ขั้นตอน' + (skip ? ' · อีก ' + skip + ' ขั้นตอนใช้ตัวเลขที่กรอกเอง' : '') + ' · ตรวจที่ "ผลตามแผน"', 'bolt');
   else if (off) toast('ยกเลิกผลที่ระบบลงให้แล้ว · ลงผลเองได้ที่ "ผลตามแผน"', 'undo');
 }
-function abHint(L, kind, ed) {
+function abHint(L, kind, ed, si) {
   if (!ed || !spArr(L, kind).length || !repLive(S.month)) return '';
-  var w = abWhy(abText(L, kind)), t = { empty: 'กรอกผลแล้ว ระบบจะลงผลให้ในเดือนที่มีแผน (ถึง ' + MONTHS[autoEnd()] + ') โดยไม่ต้องกรอกตัวเลข', short: 'ข้อความสั้นเกินไป ระบบยังไม่ลงผลให้', blank: 'แทนที่ช่อง 【ระบุ】 ให้ครบก่อน ระบบจึงลงผลให้',
+  var one = si != null ? spArr(L, kind)[si] : null, w = one ? abWhy(String(one.tx || '').trim(), 10) : abWhy(abText(L, kind));
+  if (one && (w === 'empty' || !cum(one.plan, autoEnd()))) return '<p id="abHint' + si + '" class="small muted" style="margin:6px 0 0"' + (w === 'empty' ? ' hidden' : '') + '>' + ico('clock', 13) + ' ยังไม่ถึงเดือนตามแผน ระบบจึงยังไม่ลงผล</p>';
+  var t = { empty: 'กรอกผลแล้ว ระบบจะลงผลให้ในเดือนที่มีแผน (ถึง ' + MONTHS[autoEnd()] + ') โดยไม่ต้องกรอกตัวเลข', short: 'ข้อความสั้นเกินไป ระบบยังไม่ลงผลให้', blank: 'แทนที่ช่อง 【ระบุ】 ให้ครบก่อน ระบบจึงลงผลให้',
     not: 'ข้อความมีคำว่ายังไม่เสร็จหรือล่าช้า ระบบจึงไม่ลงผลให้เอง · ระบุผลจริงที่ขั้น "ผลตามแผน"', '': 'ระบบลงผลตามแผนถึง ' + MONTHS[autoEnd()] + ' ให้เมื่อแก้ไขข้อความนี้เสร็จ · ขั้นตอนที่ทำไม่ครบ ปรับได้ที่ "ผลตามแผน"' }[w];
-  return '<p id="abHint" class="small ' + (w === 'not' || w === 'blank' ? 'warn' : 'muted') + '" style="margin:6px 0 0">' + ico(w === 'not' || w === 'blank' ? 'alert' : 'bolt', 13) + ' ' + t + '</p>';
+  return '<p id="abHint' + (one ? si : '') + '" class="small ' + (w === 'not' || w === 'blank' ? 'warn' : 'muted') + '" style="margin:6px 0 0">' + ico(w === 'not' || w === 'blank' ? 'alert' : 'bolt', 13) + ' ' + t + '</p>';
 }
 function abBar(s, L, st, kind, si, live, man, items) {
   var m = live ? autoEnd() : S.month, cp = cum(st.plan, m), cr = cum(st.result, m), ok = cp > 0 && cr >= cp, key = kind + ':' + si, un = st.mode === 'pct' ? '%' : esc(st.unit || '');
@@ -3521,13 +3560,13 @@ var STEP_GROUPS = { a: 'รายงานผลตามค่าเกณฑ�
 function gapApplies(L) { return !!(L.gap || (L.action || '').trim() || (L.gsteps || []).length); }
 function stepState(L, m) {
   var st = [
-    { g: 'a', n: 1, k: 'text', ic: 'report', t: 'ผลการดำเนินงาน', done: !!(L.narrative || '').trim() },
-    { g: 'a', n: 2, k: 'plan', ic: 'calendar', t: 'ผลตามแผน', done: !L.steps.length || !/^(late|due)$/.test(lvStatus(L, m)) },
+    { g: 'a', n: 1, k: 'text', ic: 'report', t: 'ผลการดำเนินงาน', done: !!(L.narrative || '').trim() && !txMiss(L, 'st', m).length, wait: !(L.narrative || '').trim() && notDue(L.steps, m) },
+    { g: 'a', n: 2, k: 'plan', ic: 'calendar', t: 'ผลตามแผน', done: !L.steps.length || !/^(late|due|wait)$/.test(lvStatus(L, m)), wait: notDue(L.steps, m) && lvStatus(L, m) === 'wait' },
     { g: 'a', n: 3, k: 'docs', ic: 'folder', t: 'หลักฐาน', done: reqDocs(L).every(function (r) { return r.has; }) && (!L.mr.length || L.mr.some(function (r) { return r.evidence; })) }
   ];
   if (gapApplies(L)) st.push(
-    { g: 'b', n: 1, k: 'text', ic: 'report', t: 'ผลการดำเนินงาน', done: !!(L.gapNote || '').trim() },
-    { g: 'b', n: 2, k: 'plan', ic: 'trend', t: 'ผลตามแผน', done: (L.gsteps || []).length > 0 && !/^(late|due)$/.test(gapStat(L, m)) });
+    { g: 'b', n: 1, k: 'text', ic: 'report', t: 'ผลการดำเนินงาน', done: !!(L.gapNote || '').trim() && !txMiss(L, 'gs', m).length, wait: !(L.gapNote || '').trim() && notDue(L.gsteps || [], m) },
+    { g: 'b', n: 2, k: 'plan', ic: 'trend', t: 'ผลตามแผน', done: /^(done|ontrack)$/.test(gapStat(L, m) || ''), wait: notDue(L.gsteps || [], m) && gapStat(L, m) === 'wait' });
   return st;
 }
 // To-do items from the GAP part (kept out of the score: the score follows the criteria evidence only)
@@ -3537,13 +3576,14 @@ function gapIssues(L, m) {
   if (!gs.length) return ['ยังไม่มีแผนปรับปรุง GAP'];
   if (gapStat(L, m) === 'late') out.push('ผลตามแผนปรับปรุง GAP ล่าช้า'); else if (gapStat(L, m) === 'due') out.push('ยังไม่ลงผลตามแผนปรับปรุง GAP เดือนนี้');
   if (!(L.gapNote || '').trim() && gs.some(function (st) { return cum(st.plan, m) > 0; })) out.push('ยังไม่รายงานผลตามแผนปรับปรุง GAP');
+  else if (txMiss(L, 'gs', m).length) out.push('ยังกรอกผลตามแผน GAP ไม่ครบทุกขั้นตอน');
   return out;
 }
 // Typing should tick the stepper without re-rendering the field the user is in
 function refreshSteps() {
   if (S.tab !== 'report' || !S.ind) return;
-  var c = curLv(), st = stepState(c.L, S.month), req = st;
-  st.forEach(function (x, i) { var b = document.querySelector('.stp[data-step="' + i + '"]'); if (!b) return; b.classList.toggle('done', x.done); b.querySelector('.n').innerHTML = x.done ? ico('check', 15) : x.n; b.querySelector('small').textContent = x.done ? 'เรียบร้อย' : 'ยังไม่ครบ'; });
+  var c = curLv(), st = stepState(c.L, S.month), req = st.filter(function (x) { return !x.wait; });
+  st.forEach(function (x, i) { var b = document.querySelector('.stp[data-step="' + i + '"]'); if (!b) return; b.classList.toggle('done', x.done); b.querySelector('.n').innerHTML = x.done ? ico('check', 15) : x.n; b.querySelector('small').textContent = x.done ? 'เรียบร้อย' : x.wait ? 'ยังไม่ถึงกำหนด' : 'ยังไม่ครบ'; });
   var r = document.getElementById('lvReady'); if (r) r.textContent = req.filter(function (x) { return x.done; }).length + '/' + req.length;
 }
 
@@ -3966,8 +4006,8 @@ document.addEventListener('click', function (e) {
     if (d.act === 'aiw-close') { S.aiw = null; return render(); }
     if (d.act === 'aiw-copy' && w0 && w0.res) { (navigator.clipboard ? navigator.clipboard.writeText(w0.res.draft) : Promise.reject()).then(function () { toast('คัดลอกร่างแล้ว'); }, function () { toast('คัดลอกไม่ได้', 'alert'); }); return; }
     if (!canEdit(cw.I, cw.s)) return;
-    if (d.act === 'aiw-use' && w0 && w0.res) { var old = cw.L.narrative || ''; cw.L.narrative = w0.res.draft; savePatch(cw.s, cw.L); logIt('ใช้ร่างจากผู้ช่วยเขียน ' + cw.s.label + ' ระดับ ' + cw.L.level); S.aiw = { k: kw, undo: old }; autoBook(cw, 'st'); render(); return toast('ใส่ร่างแล้ว · แทนที่ช่อง 【ระบุ】 ให้ครบก่อนส่งตรวจ', 'edit'); }
-    if (d.act === 'aiw-undo' && w0 && w0.undo != null) { cw.L.narrative = w0.undo; savePatch(cw.s, cw.L); S.aiw = null; autoBook(cw, 'st'); render(); return toast('ย้อนกลับเป็นข้อความเดิมแล้ว', 'undo'); }
+    if (d.act === 'aiw-use' && w0 && w0.res) { var old = txReplace(cw.L, w0.res.draft); savePatch(cw.s, cw.L); logIt('ใช้ร่างจากผู้ช่วยเขียน ' + cw.s.label + ' ระดับ ' + cw.L.level); S.aiw = { k: kw, undo: old }; autoBook(cw, 'st'); render(); return toast('ใส่ร่างแล้ว · แทนที่ช่อง 【ระบุ】 ให้ครบก่อนส่งตรวจ', 'edit'); }
+    if (d.act === 'aiw-undo' && w0 && w0.undo != null) { txUndo(cw.L, w0.undo); savePatch(cw.s, cw.L); S.aiw = null; autoBook(cw, 'st'); render(); return toast('ย้อนกลับเป็นข้อความเดิมแล้ว', 'undo'); }
     if (d.act === 'aiw-run') {
       var gw = guideFor(cw.s, cw.L);
       S.aiw = { k: kw, busy: true }; render();
@@ -3983,18 +4023,26 @@ document.addEventListener('click', function (e) {
     var cg = curLv(), gg2 = guideFor(cg.s, cg.L), gl = gg2 && gg2.L; if (!gl) return;
     if (d.act === 'guide-copy') { (navigator.clipboard ? navigator.clipboard.writeText(gl.narr) : Promise.reject()).then(function () { toast('คัดลอกผลปี ' + gg2.fy + ' แล้ว'); }, function () { toast('คัดลอกไม่ได้ เลือกข้อความแล้วกด Ctrl+C', 'alert'); }); return; }
     if (!canEdit(cg.I, cg.s)) return;
-    if (d.act === 'guide-use') { if ((cg.L.narrative || '').trim()) return toast('ช่องผลการดำเนินงานมีข้อความแล้ว', 'alert'); cg.L.narrative = gl.narr; savePatch(cg.s, cg.L); logIt('ใช้ผลปี ' + gg2.fy + ' เป็นร่าง ' + cg.s.label + ' ระดับ ' + cg.L.level); render(); var nb = $('#narr'); if (nb) nb.focus(); return toast('ใส่ร่างจากปี ' + gg2.fy + ' แล้ว · ตรวจแก้ปีและวันที่ที่ไฮไลต์ด้านล่าง', 'edit'); }
+    if (d.act === 'guide-use') { if ((cg.L.narrative || '').trim()) return toast('ช่องผลการดำเนินงานมีข้อความแล้ว', 'alert'); txReplace(cg.L, gl.narr); savePatch(cg.s, cg.L); logIt('ใช้ผลปี ' + gg2.fy + ' เป็นร่าง ' + cg.s.label + ' ระดับ ' + cg.L.level); render(); var nb = $('#narr') || $('#nxst'); if (nb) nb.focus(); return toast('ใส่ร่างจากปี ' + gg2.fy + ' แล้ว · ตรวจแก้ปีและวันที่ที่ไฮไลต์ด้านล่าง', 'edit'); }
     var ri = +d.i, rr = cg.L.mr[ri], gm2 = rr && guideMr(gl, rr, ri); if (!gm2 || (rr.evidence || '').trim()) return;
     rr.evidence = gm2[2]; savePatch(cg.s, cg.L); render(); return toast('ใส่ชื่อหลักฐานจากปี ' + gg2.fy + ' แล้ว แก้ให้ตรงกับเอกสารปีนี้', 'edit');
   }
   if (d.act === 'reload') return location.reload();
-  if (d.act === 'copy') { var txt = curLv().L.narrative || ''; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast('คัดลอกข้อความสำหรับระบบ SEAM แล้ว'); }, function () { var n2 = $('#narr'); n2.disabled = false; n2.select(); toast('กด Ctrl+C เพื่อคัดลอกข้อความที่เลือก'); }); return; }
+  if (d.act === 'copy') { var txt = curLv().L.narrative || ''; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast('คัดลอกข้อความสำหรับระบบ SEAM แล้ว'); }, function () { var n2 = $('#narr'); if (!n2) return toast('คัดลอกไม่ได้', 'alert'); n2.disabled = false; n2.select(); toast('กด Ctrl+C เพื่อคัดลอกข้อความที่เลือก'); }); return; }
   if (d.act === 'demo') return toast('Mockup: การเพิ่มผู้ใช้ทำในระบบจริง', 'info');
 });
 document.addEventListener('input', function (e) {
   var t = e.target, d = t.dataset;
   if (t.id === 'annText') { S.ann.text = t.value; return; }
   if (t.id === 'pn1' || t.id === 'pn2') { var pr = $('#pwRules'); if (pr) pr.innerHTML = pwRuleList(); return; }
+  if (d.tx || d.nx) {
+    var cx = lvCtx(), qx = (d.tx || d.nx).split(':'), sx = d.tx && spArr(cx.L, qx[0])[+qx[1]]; if (!canEdit(cx.I, cx.s) || (d.tx && !sx)) return;
+    txInit(cx.L, qx[0]); if (d.tx) { sx.tx = t.value; sx.tw = false; } else txSetFree(cx.L, qx[0], t.value);
+    savePatch(cx.s, cx.L);
+    if (qx[0] === 'st') document.querySelectorAll('[data-act="aiw-run"][data-mode="draft"], [data-act="aiw-run"][data-mode="gaps"]').forEach(function (b) { b.disabled = !cx.L.narrative.trim() || !!(S.aiw && S.aiw.busy); });
+    var cc = d.tx && document.getElementById('c' + t.id); if (cc) cc.innerHTML = chip(t.value.trim() ? { c: 'ok', i: 'check', t: 'กรอกแล้ว' } : cc.dataset.due === '1' ? { c: 'warn', i: 'edit', t: 'ต้องกรอก' } : { c: 'mute', i: 'clock', t: 'ยังไม่ถึงกำหนด' });
+    return refreshSteps();
+  }
   if (d.f) {
     var c = lvCtx(); if (d.f === 'action' && !winOpen('gap')) return; c.L[d.f] = t.value; savePatch(c.s, c.L);
     if (d.f === 'narrative') document.querySelectorAll('[data-act="aiw-run"][data-mode="draft"], [data-act="aiw-run"][data-mode="gaps"]').forEach(function (b) { b.disabled = !t.value.trim() || !!(S.aiw && S.aiw.busy); });
@@ -4050,6 +4098,7 @@ document.addEventListener('toggle', function (e) { if (e.target.matches && e.tar
 document.addEventListener('change', function (e) {
   if (e.target.dataset && e.target.dataset.act === 'pw-show') { ['pcur', 'pn1', 'pn2'].forEach(function (id) { var x = $('#' + id); if (x) x.type = e.target.checked ? 'text' : 'password'; }); return; }
   var t = e.target, d = t.dataset;
+  if (d.tx) return autoBook(lvCtx(), d.tx.split(':')[0], +d.tx.split(':')[1]);
   if (d.f === 'narrative' || d.f === 'gapNote') return autoBook(lvCtx(), d.f === 'gapNote' ? 'gs' : 'st');
   if (d.nm || d.mo || d.tg || d.un || d.cu || d.pl) return spEdit(t, d);
   if (d.cim || d.cid || d.cin) {
