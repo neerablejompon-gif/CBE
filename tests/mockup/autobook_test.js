@@ -3,7 +3,7 @@ const fs = require('fs'), vm = require('vm'), assert = require('assert'), path =
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'mockup', 'index.html'), 'utf8');
 const grab = name => { const i = html.indexOf('function ' + name + '('); let d = 0, j = html.indexOf('{', i); for (; j < html.length; j++) { if (html[j] === '{') d++; else if (html[j] === '}' && !--d) break; } return html.slice(i, j + 1); };
 const NOW = { day: 22, cur: 2, open: 0 };
-const c = vm.createContext({ S: { month: 2 }, UNLOCK: {}, MONTHS: 'ต.ค. พ.ย. ธ.ค. ม.ค. ก.พ. มี.ค. เม.ย. พ.ค. มิ.ย. ก.ค. ส.ค. ก.ย.'.split(' '), lastOpen: () => NOW.day <= 5,
+const c = vm.createContext({ S: { month: 2 }, UNLOCK: {}, MONTHS: 'ต.ค. พ.ย. ธ.ค. ม.ค. ก.พ. มี.ค. เม.ย. พ.ค. มิ.ย. ก.ค. ส.ค. ก.ย.'.split(' '), Date: function () { return { getDate: () => NOW.day }; },
   curMonth: () => NOW.cur, openM: () => NOW.open, canEdit: () => true, repLive: m => m >= NOW.open && m <= NOW.cur, lvKey: () => 'k', savePatch() {}, logIt() {}, refreshSteps() {}, toast() {}, document: { getElementById: () => null },
   spArr: (L, k) => k === 'gs' ? L.gsteps : L.steps, checklist: (s, L, st) => st.unit === 'ขั้นตอน' ? Array(st.target).fill('x') : null, abHint: () => '', txMulti: L => L.nx != null });
 vm.runInContext(html.match(/^var AB_NOT = .*$/m)[0] + '\n' + ['cum', 'arr12', 'placeRes', 'resDiff', 'stepChecks', 'itemMonths', 'bookItems', 'abText', 'abWhy', 'autoEnd', 'abMan', 'itemPlanM', 'abApply', 'abUndo', 'abItems', 'autoBook'].map(grab).join('\n'), c);

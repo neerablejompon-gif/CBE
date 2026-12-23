@@ -60,7 +60,6 @@ export default {
       if (path === '/api/password' && req.method === 'POST') return await changePassword(req, env, ctx);
       if (path === '/api/password/reset' && req.method === 'POST') return json(await resetPassword(req, env, ctx));
       if (path === '/api/save' && req.method === 'POST') return json(await save(req, env, fy, ctx));
-      if (path === '/api/theme' && req.method === 'GET') return json({ off: await cached('festOff:' + fy, 60e3, async () => !!((await loadState(env, fy)).st.cfg.fest || {}).off) }); // public: the sign-in page asks it on festival days only
       if (path === '/api/guide' && req.method === 'GET') return json(await guide(req, env));
       if (path === '/api/ai/write' && req.method === 'POST') return json(await aiWrite(req, env, fy));
       if (path === '/api/ai/check' && req.method === 'POST') return json(await aiCheck(req, env, fy, ctx));
@@ -111,23 +110,11 @@ const STATS = { google: 0, wait429: 0, ms429: 0 };
 function bkk() { return new Date(Date.now() + 7 * 3600e3); }
 const fyMonth = d => (d.getUTCMonth() + 3) % 12;
 function stamp() { const d = bkk(); return `${d.getUTCDate()} ${MONTHS[fyMonth(d)]} ${d.getUTCFullYear() + 543} ${d.toISOString().slice(11, 16)}`; }
-// Reporting deadline: the 5th of a calendar month (mo from 0), or the first working day after it when the 5th is a weekend or holiday.
-// TH_HOL = fixed-date public holidays (one on a weekend is made up on Monday); hol = days added by กปม. (cfg "hol" { 'YYYY-MM-DD': name })
-// Same code in _worker.js and index.html; tests/mockup/cycle_test.js compares them
-var TH_HOL = ['01-01', '04-06', '04-13', '04-14', '04-15', '05-04', '06-03', '07-28', '08-12', '10-13', '10-23', '12-05', '12-10', '12-31'];
-function dueDay(y, mo, hol) {
-  var d = new Date(Date.UTC(y, mo, 5)), iso = function (x) { return x.toISOString().slice(0, 10); }, fix = function (n) { return TH_HOL.indexOf(iso(new Date(+d - n * 864e5)).slice(5)) >= 0; };
-  for (var i = 0; i < 31; i++, d = new Date(+d + 864e5)) {
-    var w = d.getUTCDay();
-    if (w !== 0 && w !== 6 && !fix(0) && !(w === 1 && (fix(1) || fix(2))) && !(hol && hol[iso(d)])) break;
-  }
-  return iso(d);
-}
-// Months before this one are closed; last month stays open until its reporting deadline (dueDay)
+// Months before this one are closed; last month stays open until the 5th, its reporting deadline
 // cfg "rep" (set by กปม.) reopens earlier months until a day, e.g. { m: 0, to: '2027-01-05' } = report ต.ค.–ธ.ค. until 5 ม.ค. 2570
-// LINE reminders keep the normal cycle (normal = true); edit checks and the page do not
-function openFrom(st, normal) {
-  const d = bkk(), m = fyMonth(d), cfg = (st && st.cfg) || {}, base = d.toISOString().slice(0, 10) <= dueDay(d.getUTCFullYear(), d.getUTCMonth(), cfg.hol) ? Math.max(0, m - 1) : m, r = !normal && cfg.rep;
+// LINE reminders keep the normal cycle (call without st); edit checks and the page pass st
+function openFrom(st) {
+  const d = bkk(), m = fyMonth(d), base = d.getUTCDate() <= 5 ? Math.max(0, m - 1) : m, r = st && st.cfg && st.cfg.rep;
   return r && Number.isInteger(r.m) && r.m >= 0 && r.to && d.toISOString().slice(0, 10) <= r.to ? Math.min(base, r.m) : base;
 }
 
@@ -1261,7 +1248,7 @@ async function lineEvent(env, fy, origin, ev, uid) {
   if (kw === 'status') {
     const sys = await system(env), r = (await lineRows(env)).find(x => x.user === uid && sys.users[x.id]);
     if (!r) return lineReply(env, ev.replyToken, [helpMsg('ยังไม่ได้เชื่อมต่อบัญชี', origin)]);
-    const u = sys.users[r.id], { st } = await loadState(env, fy), m = openFrom(st, true);
+    const u = sys.users[r.id], { st } = await loadState(env, fy), m = openFrom();
     const rs = rolesOf(u), msgs = [];
     for (const x of rs.filter(x => x.role === 'reporter')) msgs.push(await reporterMsg(env, fy, st, Object.assign({}, u, x), m, origin, 'status')); // every indicator the person reports
     if (!msgs.length || rs.some(x => x.role !== 'reporter')) msgs.push(await summaryMsg(env, fy, st, m, origin, 'status'));
@@ -1373,8 +1360,8 @@ async function notify(req, env, fy) {
   const origin = new URL(req.url).origin, sys = await system(env), links = (await lineRows(env)).filter(r => r.user && sys.users[r.id]);
   const { st } = await loadState(env, fy), out = [];
   const send = async (r, msg, tag) => { out.push({ id: r.id, alt: msg.altText, contents: msg.contents }); if (!dry) await linePush(env, r.user, [msg], tag + '|' + todayIso() + '|' + r.id); };
-  const want = j => jobs.includes(j) || (jobs.includes('daily') && ((j === 'monthly' && day === 1) || (j === 'summary' && day === afterDue) || j === 'closing'));
-  const rm = (fyMonth(bkk()) + 11) % 12, afterDue = +dueDay(bkk().getUTCFullYear(), bkk().getUTCMonth(), st.cfg.hol).slice(8) + 1; // กปม.'s summary goes out the day after the deadline
+  const want = j => jobs.includes(j) || (jobs.includes('daily') && ((j === 'monthly' && day === 1) || (j === 'summary' && day === 6) || j === 'closing'));
+  const rm = (fyMonth(bkk()) + 11) % 12;
   if (want('monthly')) for (const r of links) {
     for (const x of rolesOf(sys.users[r.id]).filter(x => x.role === 'reporter')) { // one card per indicator the person reports
       const u = Object.assign({}, sys.users[r.id], x);
@@ -1391,8 +1378,8 @@ async function notify(req, env, fy) {
   }
   return { ok: true, dry, sent: out.length, messages: dry ? out : undefined };
 }
-// Report for fiscal month m is due in the following calendar month, see dueDay
-function dueOf(fy, m, st) { const iso = dueDay(fy - 543 - (m < 3 ? 1 : 0), (m + 9) % 12 + 1, st.cfg.hol), [y, mo, d] = iso.split('-').map(Number); return { iso, th: `${d} ${THAI_MONTHS[mo - 1]} ${y + 543}` }; }
+// Report for fiscal month m is due on the 5th of the following calendar month
+function dueOf(fy, m) { const d = new Date(Date.UTC(fy - 543 - (m < 3 ? 1 : 0), (m + 9) % 12 + 1, 5)); return { iso: d.toISOString().slice(0, 10), th: `5 ${THAI_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear() + 543}` }; }
 const daysTo = iso => Math.round((Date.parse(iso) - Date.parse(todayIso())) / 864e5);
 const WFT = { draft: ['ยังไม่ส่ง', C.mute], submitted: ['รอ กปม. ตรวจ', C.blue], approved: ['อนุมัติแล้ว', C.ok], returned: ['ส่งกลับให้แก้ไข', C.bad] };
 const allPlanned = L => L.steps.concat(L.gsteps).filter(hasPlan);
@@ -1400,7 +1387,7 @@ const levelDone = L => { const a = allPlanned(L); return a.length > 0 && a.every
 // One reporter's month: levels planned this month + late ones, year progress and a 12-month plan chart.
 // mode 'monthly' (day-1 push) or 'status' (rich menu)
 async function reporterMsg(env, fy, st, u, rm, origin, mode) {
-  const lv = await levelsOf(env, fy, st, u.ind, u.part), due = dueOf(fy, rm, st), status = mode === 'status';
+  const lv = await levelsOf(env, fy, st, u.ind, u.part), due = dueOf(fy, rm), status = mode === 'status';
   const now = lv.filter(L => dueIn(L.steps, rm) || dueIn(L.gsteps, rm)).map(L => [L.label, (dueIn(L.gsteps, rm) && !dueIn(L.steps, rm) ? '[GAP] ' : '') + L.name]);
   const late = lv.filter(L => behind(L.steps, rm - 1) || behind(L.gsteps, rm - 1)).map(L => [L.label, L.name + (behind(L.gsteps, rm - 1) ? ' · แผน GAP' : '')]);
   const planned = lv.filter(L => allPlanned(L).length), done = planned.filter(levelDone).length;
@@ -1431,14 +1418,14 @@ async function summaryMsg(env, fy, st, rm, origin, mode) {
       box('vertical', [txt(x.p == null ? '–' : String(pct(x.p)), { size: 'xxs', color: C.mute, align: 'end' })], { width: '26px', flex: 0 }), chip(CHIP[x.wf][0], CHIP[x.wf][1])],
       { spacing: 'sm', margin: 'md', alignItems: 'center' })));
   return flex(`สรุปผลรายเดือน ${MONTHS[rm]}: ส่งแล้ว ${sent}/${n} · เลยกำหนด ${lateTotal} ระดับ`, bubble({ tone: C.navy, tag: status ? 'ภาพรวม' : 'สรุปสำหรับ กปม.',
-    eyebrow: (status ? 'กำหนดส่ง ' : 'หลังครบกำหนด ') + dueOf(fy, rm, st).th, title: `ภาพรวมรายงานเดือน ${MONTHS[rm]}`,
+    eyebrow: (status ? 'กำหนดส่ง ' : 'หลังครบกำหนด ') + dueOf(fy, rm).th, title: `ภาพรวมรายงานเดือน ${MONTHS[rm]}`,
     stats: [stat(sent + '/' + n, 'ตัวชี้วัดที่ส่งแล้ว', C.blue), stat(lateTotal, 'ระดับเลยกำหนด', lateTotal ? C.bad : C.ok)], body: table, url: origin + '/?tab=score', button: 'เปิดภาพรวม CBE' }));
 }
 // Rich menu "กำหนดส่ง": countdown, where today sits in the reporting cycle, and the plan-entry windows
 async function deadlineMsg(env, fy, origin) {
-  const { st } = await loadState(env, fy), m = openFrom(st, true), due = dueOf(fy, m, st), left = daysTo(due.iso), t = todayIso(), day = +t.slice(8);
-  const end = +due.iso.slice(8), seg = t.slice(0, 7) === due.iso.slice(0, 7) ? 3 : day <= 10 ? 0 : day <= 20 ? 1 : 2, nextM = THAI_MONTHS[(+due.iso.slice(5, 7)) - 1];
-  const tl = box('horizontal', ['1–10', '11–20', '21–สิ้นเดือน', `1–${end} ` + nextM].map((lb, i) => box('vertical', [box('vertical', [], { height: '8px', cornerRadius: '3px', backgroundColor: i === 3 ? (seg === 3 ? '#F06A1D' : '#FFB27A') : i === seg ? C.blue : i < seg ? '#1F5BFF66' : '#D6E4FA' }),
+  const { st } = await loadState(env, fy), m = openFrom(), due = dueOf(fy, m), left = daysTo(due.iso), t = todayIso(), day = +t.slice(8);
+  const seg = day <= 5 ? 3 : day <= 10 ? 0 : day <= 20 ? 1 : 2, nextM = THAI_MONTHS[(+due.iso.slice(5, 7)) - 1];
+  const tl = box('horizontal', ['1–10', '11–20', '21–สิ้นเดือน', '1–5 ' + nextM].map((lb, i) => box('vertical', [box('vertical', [], { height: '8px', cornerRadius: '3px', backgroundColor: i === 3 ? (seg === 3 ? '#F06A1D' : '#FFB27A') : i === seg ? C.blue : i < seg ? '#1F5BFF66' : '#D6E4FA' }),
     txt(lb, { size: 'xxs', align: 'center', color: i === 3 ? '#E2600F' : i === seg ? C.blue : C.mute, weight: i === 3 || i === seg ? 'bold' : 'regular', margin: 'xs' })], { flex: 1 })), { spacing: '3px', margin: 'lg' });
   const winRow = k => {
     const c = st.cfg[k] || {}, open = c.open !== false && (!c.from || t >= c.from) && (!c.to || t <= c.to), soon = c.open !== false && c.from && t < c.from;
@@ -1448,7 +1435,7 @@ async function deadlineMsg(env, fy, origin) {
   };
   return flex(`กำหนดส่งรายงานเดือน ${MONTHS[m]}: ${due.th}`, bubble({ tag: 'กำหนดส่ง', eyebrow: thDay(t), title: `ส่งรายงานเดือน ${MONTHS[m]}`, sub: 'ภายใน ' + due.th,
     panels: [[box('horizontal', [txt(String(Math.max(0, left)), { size: '3xl', weight: 'bold', color: left <= 2 ? '#E2600F' : C.blue, flex: 0 }), txt(left > 0 ? 'วันก่อนครบกำหนด' : 'ครบกำหนดวันนี้', { size: 'sm', color: C.ink, weight: 'bold', flex: 0, gravity: 'bottom', margin: 'md' })], { justifyContent: 'center' }),
-      tl, txt('รายงานผลภายในวันที่ 5 ของเดือนถัดไป ติดวันหยุดเลื่อนเป็นวันทำงานแรก', { size: 'xxs', color: C.mute, align: 'center', margin: 'md' })]],
+      tl, txt('รายงานผลทุกเดือน ภายในวันที่ 5 ของเดือนถัดไป', { size: 'xxs', color: C.mute, align: 'center', margin: 'md' })]],
     body: [txt('ช่วงกรอกแผน', { weight: 'bold', color: C.ink })].concat(Object.keys(WIN_NAME).map(winRow)), url: origin + '/?tab=report', button: 'เปิดหน้ารายงานผล' }));
 }
 // กปม. sent plan feedback for one form: the form's linked reporters get one card listing the new items

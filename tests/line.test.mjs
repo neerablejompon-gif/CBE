@@ -230,7 +230,7 @@ await ok('day 1: reporter gets last month\'s planned levels and late levels', as
   const realNow = Date.now; Date.now = () => Date.UTC(2026, 11, 1, 2); // 1 ธ.ค. 2569 09:00 → reports November (fiscal month 1)
   try { const r = await (await call('/api/notify?day=1&dry=1', { method: 'POST', headers: { 'x-cron-key': 'cron-key' } })).json();
     assert.equal(r.sent, 1); const m = r.messages[0]; assert.equal(m.id, '3002');
-    const flat = JSON.stringify(m.contents); assert.match(m.alt, /พ\.ย\./); assert.match(m.alt, /8 ธ\.ค\. 2569/); // 5 ธ.ค. was a Saturday holiday, made up on Monday the 7th
+    const flat = JSON.stringify(m.contents); assert.match(m.alt, /พ\.ย\./); assert.match(m.alt, /5 ธ\.ค\. 2569/);
     assert.ok(flat.includes('1.1 ระดับ 1'), 'planned in Nov'); assert.ok(flat.includes('1.1 ระดับ 2'), 'October plan not done → late');
     assert.ok(!flat.includes('1.2 ระดับ 1'), 'March plan not due');
     assert.equal(lineCalls.length, 0, 'dry run sends nothing');
@@ -240,8 +240,8 @@ await ok('day 1 for real: one push per linked reporter, with a retry key', async
   lineCalls.length = 0; await days(1);
   const push = lineCalls.filter(c => c.path === '/v2/bot/message/push'); assert.equal(push.length, 1); assert.equal(push[0].body.to, 'U-rep'); assert.match(push[0].retry, /^[0-9a-f-]{36}$/);
 });
-await ok('the day after the deadline: กปม. gets the monthly summary once, reporters do not', async () => {
-  lineCalls.length = 0; for (let n = 2; n <= 20; n++) await days(n); // the 5th moves when it is a holiday, so try them all
+await ok('day 6: กปม. gets the monthly summary, reporters do not', async () => {
+  lineCalls.length = 0; await days(6);
   const push = lineCalls.filter(c => c.path === '/v2/bot/message/push'); assert.equal(push.length, 1); assert.equal(push[0].body.to, 'U-aud');
   assert.match(push[0].body.messages[0].altText, /สรุปผลรายเดือน/);
 });
@@ -257,12 +257,6 @@ await ok('กปม. closing a plan window tells linked reporters at once', asyn
   const r = await post('/api/save', a, { fy: 2570, ops: [{ s: 'cfg', k: 'plan', v: { open: false, from: '', to: '' } }], log: [] }); assert.equal(r.status, 200);
   const push = lineCalls.filter(c => c.path === '/v2/bot/message/push'); assert.equal(push.length, 1); assert.equal(push[0].body.to, 'U-rep');
   assert.match(push[0].body.messages[0].altText, /ปิดรับการกรอกแผนการดำเนินงาน/);
-});
-await ok('festival switch: only กปม. can turn it off, the sign-in page can read it, no LINE notice', async () => {
-  const op = { fy: 2570, ops: [{ s: 'cfg', k: 'fest', v: { off: true } }], log: [] };
-  assert.equal((await post('/api/save', await signIn('3002'), op)).status, 403); lineCalls.length = 0;
-  assert.equal((await post('/api/save', await signIn('1000'), op)).status, 200); assert.equal(lineCalls.length, 0);
-  const r = await call('/api/theme'); assert.equal(r.status, 200); assert.deepEqual(await r.json(), { off: true });
 });
 await ok('announcement: กปม. only, preview sends nothing, send reaches linked reporters once', async () => {
   const a = await signIn('1000'), rep = await signIn('3002'), push = () => lineCalls.filter(c => c.path === '/v2/bot/message/push');
