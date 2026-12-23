@@ -68,6 +68,11 @@ export default {
       // config check for setup: booleans only, never values
       if (path === '/api/line/webhook' && req.method === 'GET') return json({ secret: !!env.LINE_CHANNEL_SECRET, token: !!env.LINE_CHANNEL_TOKEN, addUrl: !!env.LINE_ADD_URL, cronKey: !!env.CRON_KEY });
       if (/^\/api\/line\/(code|status|unlink|test|announce)$/.test(path) && req.method === 'POST') return json(await lineApi(req, env, path.slice(10)));
+      if (path === '/api/issue' && req.method === 'POST') return json(await issueNew(req, env));
+      if (path === '/api/issue/list' && req.method === 'GET') return json(await issueList(req, env));
+      if (path === '/api/issue/done' && req.method === 'POST') return json(await issueDone(req, env));
+      if (path === '/api/issue/to' && req.method === 'POST') return json(await issueTo(req, env));
+      if (path === '/api/issue/img' && req.method === 'GET') return await issueImg(req, env);
       if (path === '/api/notify' && req.method === 'POST') return json(await notify(req, env, fy));
       if (path === '/api/export' && req.method === 'GET') return await exportForm(req, env, fy);
       if (path === '/api/file' && req.method === 'POST') return json(await upload(req, env, fy));
@@ -1043,6 +1048,102 @@ async function download(req, env, fy, id) {
   const ext = extOf(file.name);
   return new Response(r.body, { headers: { 'content-type': INLINE.includes(ext) ? FILE_TYPES[ext] : 'application/octet-stream', 'x-content-type-options': 'nosniff',
     'content-disposition': (INLINE.includes(ext) ? 'inline' : 'attachment') + "; filename*=UTF-8''" + encodeURIComponent(file.name), 'cache-control': 'private, no-store' } });
+}
+
+/* ---------- problem reports / suggestions from users ----------
+   Tab "issue": A id | B at | C user | D who | E type | F page | G text | H image (Drive file ID) | I done (who · when).
+   Each report is kept first, then pushed to LINE. Receivers: employees ticked in the app (tab "line", column F = "issue");
+   nobody ticked → every กปม. account linked to LINE. */
+const ISSUE_TYPES = ['แจ้งปัญหา', 'ข้อเสนอแนะ', 'สอบถามการใช้งาน'], ISSUE_IMG_MAX = 4 * 1024 * 1024, ISSUE_SEEN = {};
+async function issueRows(env) {
+  let rows;
+  try { [rows] = await getRanges(env, env.SYSTEM_SHEET_ID, ['issue!A2:I']); }
+  catch (e) { // first use: create the tab (a passing Google error must not try to)
+    if (e.google && e.google !== 400) throw e;
+    await g(env, `${SHEETS}${env.SYSTEM_SHEET_ID}:batchUpdate`, { method: 'POST', json: { requests: [{ addSheet: { properties: { title: 'issue' } } }] } });
+    await putRanges(env, env.SYSTEM_SHEET_ID, [{ range: 'issue!A1:I1', values: [['id', 'at', 'user', 'who', 'type', 'page', 'text', 'image', 'done']] }]);
+    rows = [];
+  }
+  return rows.map((r, i) => ({ row: i + 2, id: str(r[0]), at: str(r[1]), user: str(r[2]), who: str(r[3]), type: str(r[4]), page: str(r[5]), text: str(r[6]), img: str(r[7]), done: str(r[8]) })).filter(r => r.id);
+}
+async function issueLinks(env) { // linked employees and who receives the reports
+  const [sys, [rows]] = [await system(env), await getRanges(env, env.SYSTEM_SHEET_ID, ['line!A2:F'])];
+  const all = rows.map((r, i) => ({ row: i + 2, id: str(r[0]), user: str(r[1]), on: str(r[5]) === 'issue' })).filter(r => r.id && r.user && sys.users[r.id]);
+  const u = r => sys.users[r.id], picked = all.some(r => r.on);
+  return all.map(r => ({ ...r, name: str(u(r).name) || r.id, audit: rolesOf(u(r)).some(x => x.role === 'audit') })).map(r => ({ ...r, on: picked ? r.on : r.audit }));
+}
+// The picture link works without signing in (the LINE app loads it), so it is signed and expires
+async function issueSig(env, id, exp) { return b64url(await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode('issue-img|' + id + '|' + exp))); }
+async function issueUrl(env, origin, id, days) { const e = Date.now() + days * 864e5; return `${origin}/api/issue/img?id=${encodeURIComponent(id)}&e=${e}&s=${await issueSig(env, id, e)}`; }
+async function issueImg(req, env) {
+  const q = new URL(req.url).searchParams, id = str(q.get('id')), e = +q.get('e') || 0; let ok = false;
+  try { ok = await crypto.subtle.verify('HMAC', await hmacKey(env), unb64url(str(q.get('s'))), enc.encode('issue-img|' + id + '|' + e)); } catch (x) { /* malformed signature */ }
+  if (!ok || e < Date.now()) fail(403, 'ลิงก์ภาพหมดอายุ เปิดดูได้ในระบบ เมนู แจ้งปัญหา');
+  const r = await g(env, `${DRIVE}${encodeURIComponent(id)}?alt=media&supportsAllDrives=true`, { drive: true }).catch(x => { if (x.google === 404) fail(404, 'ไม่พบภาพ'); throw x; });
+  return new Response(r.body, { headers: { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=3600', 'x-robots-tag': 'noindex', 'referrer-policy': 'no-referrer' } });
+}
+async function issueSave(env, id, u, bytes) {
+  if (!env.FILES_FOLDER_ID) return '';
+  const b = 'cbe' + crypto.randomUUID(), meta = { name: `${id}.jpg`, parents: [await childFolder(env, env.FILES_FOLDER_ID, 'แจ้งปัญหาระบบ', 'แจ้งปัญหาระบบ')], mimeType: 'image/jpeg', description: 'issue · ' + u.id };
+  const r = await g(env, 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id', { method: 'POST', drive: true, headers: { 'content-type': 'multipart/related; boundary=' + b },
+    body: new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: image/jpeg\r\n\r\n`, bytes, `\r\n--${b}--`]) });
+  return (await r.json()).id;
+}
+async function issueNew(req, env) {
+  sameOrigin(req);
+  const u = await me(req, env);
+  if (+req.headers.get('content-length') > ISSUE_IMG_MAX * 1.4) fail(413, 'ภาพใหญ่เกินไป เลือกเฉพาะส่วนที่มีปัญหา');
+  const b = await req.json().catch(() => ({})), text = str(b.text), type = ISSUE_TYPES.includes(b.type) ? b.type : ISSUE_TYPES[0], page = str(b.page).slice(0, 200), dev = str(b.dev).slice(0, 80);
+  if (!text) fail(400, 'กรุณาพิมพ์รายละเอียด');
+  if (text.length > 1500) fail(400, 'ข้อความยาวเกิน 1,500 ตัวอักษร');
+  let bytes = null;
+  if (b.img) {
+    try { bytes = Uint8Array.from(atob(String(b.img)), c => c.charCodeAt(0)); } catch (e) { /* not base64 */ }
+    if (!bytes || bytes[0] !== 0xFF || bytes[1] !== 0xD8) fail(415, 'ไฟล์ภาพไม่ถูกต้อง');
+    if (bytes.length > ISSUE_IMG_MAX) fail(413, 'ภาพใหญ่เกินไป เลือกเฉพาะส่วนที่มีปัญหา');
+  }
+  const seen = ISSUE_SEEN[u.id] = (ISSUE_SEEN[u.id] || []).filter(t => Date.now() - t < 600e3); // per isolate: keeps one person from using up the LINE quota
+  if (seen.length >= 5) fail(429, 'แจ้งได้ไม่เกิน 5 เรื่องใน 10 นาที กรุณารอสักครู่');
+  seen.push(Date.now());
+  const origin = new URL(req.url).origin, at = stamp(), id = 'P' + Date.now().toString(36).toUpperCase(), who = label(u), full = page + (dev ? ' · ' + dev : '');
+  let img = ''; if (bytes) try { img = await issueSave(env, id, u, bytes); } catch (e) { console.error('issue image', e.stack || e); } // the report matters more than its picture
+  await issueRows(env); // makes sure the tab exists
+  await appendRows(env, env.SYSTEM_SHEET_ID, 'issue!A:I', [[id, at, u.id, who, type, full, text, img, '']]);
+  let sent = 0;
+  if (env.LINE_CHANNEL_TOKEN) try {
+    const to = (await issueLinks(env)).filter(r => r.on), side = n => Math.max(1, Math.min(4000, Math.round(+n) || 0)), w = side(b.w), h = Math.min(side(b.h), w * 3);
+    const flx = bubble({ tone: type === ISSUE_TYPES[0] ? C.warn : C.blue, tag: type, eyebrow: at, title: who, sub: u.ind ? 'ผู้รายงาน ' + (u.part || u.ind) : roleLabel(u),
+      body: [txt(text, { wrap: true, color: C.ink, size: 'md' }), sep(), row('หน้า', page || '-'), ...(dev ? [row('อุปกรณ์', dev)] : []), row('เลขที่', id)], url: origin + '/?go=issues', button: 'เปิดรายการแจ้งปัญหา' });
+    if (img) { const url = await issueUrl(env, origin, img, 30); flx.hero = { type: 'image', url, size: 'full', aspectRatio: `${w}:${h}`, aspectMode: 'fit', backgroundColor: '#EEF3FC', action: { type: 'uri', label: 'ดูภาพ', uri: url } }; }
+    const res = await Promise.all(to.map(r => linePush(env, r.user, [flex(`${type} จาก ${who}: ${text.replace(/\s+/g, ' ')}`, flx)], 'issue|' + id + '|' + r.id).then(() => 1, e => { console.error('issue line', r.id, e.message); return 0; })));
+    sent = res.reduce((x, y) => x + y, 0);
+  } catch (e) { console.error('issue line', e.stack || e); }
+  await logLine(env, u, `${type} ${id}: ${text.replace(/\s+/g, ' ').slice(0, 100)}`).catch(e => console.error('issue log', e.message));
+  return { id, sent, img: !!img };
+}
+async function issueAdmin(req, env) { const u = await me(req, env); if (u.role !== 'audit') fail(403, 'เฉพาะ กปม.'); return u; }
+async function issueList(req, env) {
+  await issueAdmin(req, env);
+  const origin = new URL(req.url).origin, rows = (await issueRows(env)).slice(-100).reverse(), line = !!env.LINE_CHANNEL_TOKEN;
+  return { rows: await Promise.all(rows.map(async r => ({ id: r.id, at: r.at, who: r.who, type: r.type, page: r.page, text: r.text, done: r.done, img: r.img ? await issueUrl(env, origin, r.img, 1) : '' }))),
+    line, links: line ? (await issueLinks(env)).map(r => ({ id: r.id, name: r.name, audit: r.audit, on: r.on })) : [] };
+}
+async function issueDone(req, env) {
+  sameOrigin(req);
+  const u = await issueAdmin(req, env), b = await req.json().catch(() => ({})), r = (await issueRows(env)).find(x => x.id === str(b.id));
+  if (!r) fail(404, 'ไม่พบเรื่องนี้');
+  const done = b.done === true ? stamp() + ' · ' + label(u) : '';
+  await putRanges(env, env.SYSTEM_SHEET_ID, [{ range: `issue!I${r.row}`, values: [[done]] }]);
+  await logLine(env, u, (done ? 'ปิดเรื่อง ' : 'เปิดเรื่องอีกครั้ง ') + r.id);
+  return { done };
+}
+async function issueTo(req, env) {
+  sameOrigin(req);
+  const u = await issueAdmin(req, env), b = await req.json().catch(() => ({})), ids = Array.isArray(b.ids) ? b.ids.map(str) : [], links = await issueLinks(env), on = links.filter(r => ids.includes(r.id));
+  if (!on.length) fail(400, 'เลือกผู้รับอย่างน้อย 1 คน');
+  await putRanges(env, env.SYSTEM_SHEET_ID, [{ range: 'line!F1', values: [['receives']] }].concat(links.map(r => ({ range: `line!F${r.row}`, values: [[on.includes(r) ? 'issue' : '']] }))));
+  await logLine(env, u, 'ตั้งผู้รับแจ้งปัญหาทาง LINE: ' + on.map(r => r.name).join(', '));
+  return { links: links.map(r => ({ id: r.id, name: r.name, audit: r.audit, on: on.includes(r) })) };
 }
 
 /* ---------- LINE notifications (Messaging API) ----------
