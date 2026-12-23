@@ -60,6 +60,7 @@ export default {
       if (path === '/api/password' && req.method === 'POST') return await changePassword(req, env, ctx);
       if (path === '/api/password/reset' && req.method === 'POST') return json(await resetPassword(req, env, ctx));
       if (path === '/api/save' && req.method === 'POST') return json(await save(req, env, fy, ctx));
+      if (path === '/api/theme' && req.method === 'GET') return json({ off: await cached('festOff:' + fy, 60e3, async () => !!((await loadState(env, fy)).st.cfg.fest || {}).off) }); // public: the sign-in page asks it on festival days only
       if (path === '/api/guide' && req.method === 'GET') return json(await guide(req, env));
       if (path === '/api/ai/write' && req.method === 'POST') return json(await aiWrite(req, env, fy));
       if (path === '/api/ai/check' && req.method === 'POST') return json(await aiCheck(req, env, fy, ctx));

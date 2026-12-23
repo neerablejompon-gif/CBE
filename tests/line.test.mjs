@@ -258,6 +258,12 @@ await ok('กปม. closing a plan window tells linked reporters at once', asyn
   const push = lineCalls.filter(c => c.path === '/v2/bot/message/push'); assert.equal(push.length, 1); assert.equal(push[0].body.to, 'U-rep');
   assert.match(push[0].body.messages[0].altText, /ปิดรับการกรอกแผนการดำเนินงาน/);
 });
+await ok('festival switch: only กปม. can turn it off, the sign-in page can read it, no LINE notice', async () => {
+  reset(); const op = { fy: 2570, ops: [{ s: 'cfg', k: 'fest', v: { off: true } }], log: [] };
+  assert.equal((await post('/api/save', await signIn('3002'), op)).status, 403); lineCalls.length = 0;
+  assert.equal((await post('/api/save', await signIn('1000'), op)).status, 200); assert.equal(lineCalls.length, 0);
+  const r = await call('/api/theme'); assert.equal(r.status, 200); assert.deepEqual(await r.json(), { off: true });
+});
 await ok('announcement: กปม. only, preview sends nothing, send reaches linked reporters once', async () => {
   const a = await signIn('1000'), rep = await signIn('3002'), push = () => lineCalls.filter(c => c.path === '/v2/bot/message/push');
   lineCalls.length = 0;

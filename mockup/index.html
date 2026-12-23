@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-23.3">
+<meta name="cbe-build" content="2026-12-24.1">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -1504,6 +1504,29 @@ td, th, .trow, .pl td, .doc, .lib-head { border-color: var(--hair-in) !important
 @media (max-width: 1160px) { .xm-climb { display: none; } .xm-peek { display: block; } }
 @media (max-width: 900px) { .signin.xm { padding-top: 104px; } .xm-snow i:nth-child(2n) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .xm-snow { display: none; } }
+/* ===== sign-in: Chinese New Year and Songkran (dates in festNow). Shares .xm for spacing; .fs-side art needs room beside the card ===== */
+.fs-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.fs-bg i { position: absolute; top: -26px; left: var(--x); width: var(--s); height: var(--s); opacity: var(--o); animation: fsfall var(--d) linear var(--w) infinite; will-change: transform; } .fs-bg i svg { display: block; width: 100%; height: 100%; }
+@keyframes fsfall { 25% { transform: translate3d(var(--a), 27vh, 0) rotate(100deg); } 50% { transform: translate3d(0, 55vh, 0) rotate(190deg); } 75% { transform: translate3d(var(--a), 82vh, 0) rotate(280deg); } to { transform: translate3d(0, 110vh, 0) rotate(360deg); } }
+.fs-deco { display: contents; }
+.fs-corner { position: absolute; left: -4px; top: -5px; width: 245px; height: auto; transform-origin: 0 0; } .fs-songkran .fs-corner { width: 300px; }
+.fs-cap { position: absolute; left: -7px; width: calc(100% + 14px); z-index: 2; overflow: visible; pointer-events: none; filter: drop-shadow(0 5px 6px rgba(20, 0, 10, .3)); }
+.fs-side { position: absolute; z-index: 3; pointer-events: none; overflow: visible; }
+.fs-peek { display: none; position: absolute; z-index: 1; bottom: calc(100% - 4px); left: 50%; margin-left: 34px; width: 100px; pointer-events: none; animation: fspeek 1s cubic-bezier(.3,1.4,.5,1) .4s both; } @keyframes fspeek { from { transform: translateY(70px); } }
+.fs-lamp { transform-origin: 50% 0; animation: fssway 5s ease-in-out infinite alternate; } .fs-lamp.r { animation-duration: 4.2s; animation-delay: -2s; } @keyframes fssway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+.fs-give { animation: fsgive 5s ease-in-out infinite; } @keyframes fsgive { 0%, 55%, 100% { transform: none; } 65%, 85% { transform: translate(-5px, -9px); } }
+.fs-spray { transform-origin: 16px 8px; animation: fsspray 4.5s ease-out infinite; } @keyframes fsspray { 0%, 8% { transform: scale(.05); opacity: 0; } 26%, 66% { transform: none; opacity: 1; } 84%, 100% { transform: translateY(14px); opacity: 0; } }
+.fs-wave { position: absolute; left: 0; bottom: 0; width: 200%; height: 90px; animation: fswave 16s linear infinite; } .fs-wave.b { animation-duration: 11s; animation-direction: reverse; } @keyframes fswave { to { transform: translateX(-50%); } }
+.fs-cny .lg-bg { background: radial-gradient(1000px 640px at 14% 6%, #A3122C, transparent 62%), radial-gradient(900px 620px at 92% 96%, #8E1024, transparent 58%), linear-gradient(160deg, #2A0410, #5A0A1C 50%, #3A0614); }
+.fs-cny .lg-bg .o1 { background: radial-gradient(circle, #E2433F, #A31428 55%, transparent 70%); opacity: .4; } .fs-cny .lg-bg .o2 { background: radial-gradient(circle, #F6B63C, #B2461E 50%, transparent 70%); opacity: .3; } .fs-cny .lg-bg .o3 { background: radial-gradient(circle, #D8344A, #7A0F24 50%, transparent 70%); }
+.fs-cny .lg-card { background: linear-gradient(165deg, rgba(122,16,36,.88), rgba(74,9,24,.94)); } .fs-cny .lg-sys { color: #FFD98A; } .fs-cny .lg-hero h1 em { background-image: linear-gradient(90deg, #FFE9A8, #F6B63C); }
+.fs-cny .lg-label { color: #FFE6CF; } .fs-cny .lg-input > svg, .fs-cny .lg-eye { color: #F0C98C; } .fs-cny .lg-input { border-color: rgba(255,217,138,.34); } .fs-cny .lg-input:focus-within { border-color: #FFD98A; box-shadow: 0 0 0 4px rgba(255,203,82,.24); } .fs-cny .lg-pill i { background: #FFCB52; }
+.fs-cny .lg-btn { background: linear-gradient(120deg, #F6C24A, #E59A1E); color: #4A0A18; box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 14px 30px -12px rgba(20,0,6,.8); } .fs-cny .lg-btn:focus-visible { outline-color: #FFE9A8; } .fs-cny .lg-btn .spin { border-color: rgba(74,10,24,.3); border-top-color: #4A0A18; }
+.fs-songkran .lg-bg { background: linear-gradient(160deg, #0A3D86, #0C6BB8 55%, #0A93B8); } .fs-songkran .lg-bg i { opacity: .28; } .fs-songkran .lg-card { background: linear-gradient(165deg, rgba(8,62,140,.86), rgba(6,92,168,.9)); }
+@media (max-width: 1340px) { .fs-side { display: none; } .fs-peek { display: block; } }
+@media (max-width: 900px) { .fs-corner, .fs-songkran .fs-corner { width: 180px; } .fs-bg i:nth-of-type(2n) { display: none; } .fs-wave { height: 60px; } }
+@media (max-height: 720px) { .fs-corner, .fs-songkran .fs-corner { width: 180px; } }
+@media (prefers-reduced-motion: reduce) { .fs-bg i { display: none; } }
 </style>
 </head>
 <body>
@@ -2348,7 +2371,7 @@ function render() {
   var pageKey = [S.view, S.ind, S.tab, FY, S.view === 'review' ? [S.rvMode, S.prv, S.prp, S.pff].join(',') : ''].join('|'), boxPos = pageKey === RENDER_KEY ? [].map.call(document.querySelectorAll(KEEP_SCROLL), function (e) { return [e.scrollTop, e.scrollLeft]; }) : []; var winY = pageKey === RENDER_KEY ? window.scrollY : null;
   CACHE = {}; FCACHE = {};
   var dark = applyTheme();
-  if (API && API.login) { $('#root').innerHTML = vLogin(); return; }
+  if (API && API.login) { $('#root').innerHTML = vLogin(); festAsk(); return; }
   if (API && API.pw && API.pw.must && !API.error) { $('#root').innerHTML = vPwForce(); return; }
   var denied = API && (API.error || (!U && 'บัญชีนี้ยังไม่ได้กำหนดตัวชี้วัด ติดต่อ กปม.'));
   if (API && API.retry) { // temporary server/Google problem: say so, retry once by itself, never fall back to the sign-in page silently
@@ -2517,7 +2540,7 @@ function vConfig() {
       '<p class="small muted" style="margin:0">' + ico('info', 13) + ' เว้นวันที่ว่าง = ไม่จำกัดช่วงเวลา · ผลรายเดือนลงได้ตามรอบรายงานเสมอ ไม่ขึ้นกับการตั้งค่านี้</p></div>';
   }).join('');
   return '<section class="view"><div><div class="eyebrow">ระบบ · ปีบัญชี ' + FY + '</div><h1>Config การกรอกแผน</h1><p class="lead">กำหนดการเปิด/ปิด และช่วงเวลาที่ผู้รายงานกรอกหรือแก้ไขแผนรายเดือนได้ การเปลี่ยนแปลงมีผลทันทีกับผู้รายงานทุกตัวชี้วัด และบันทึกใน Audit trail</p></div>' +
-    '<div class="grid">' + cards + repCard() + partCard() + (FY === CUR_FY ? annCard() : '') + '</div></section>';
+    '<div class="grid">' + cards + repCard() + partCard() + festCard() + (FY === CUR_FY ? annCard() : '') + '</div></section>';
 }
 
 /* Christmas decoration on the sign-in page: 15 ธ.ค.–7 ม.ค. (visitor's clock), no assets, decorative only */
@@ -2546,13 +2569,88 @@ function xmasCard() {
   var peek = '<div class="xm-peek" aria-hidden="true"><svg viewBox="8 8 96 84"><path d="M30 92 Q32 74 56 74 Q82 74 84 92 Z" fill="#E0263C"/>' + XM_HEAD + '<g fill="#2FA66A"><circle cx="25" cy="83" r="8"/><circle cx="88" cy="83" r="8"/></g><path d="M18 91 H32 M81 91 H95" stroke="#fff" stroke-width="7" stroke-linecap="round"/></svg></div>';
   return peek + cap + climb;
 }
+/* ===== seasonal decoration of the sign-in page: which one, on which days (visitor's clock) =====
+   Lunar dates are fixed per year here: add a year to CNY before the list runs out. กปม. can switch everything off in Config (cfg "fest") */
+var CNY = { 2027: [1, 6], 2028: [0, 26], 2029: [1, 13], 2030: [1, 3], 2031: [0, 23] }; // month from 0
+var FEST = { xmas: 'คริสต์มาส–ปีใหม่', cny: 'ตรุษจีน', songkran: 'สงกรานต์' }, FEST_ON, FEST_ASKED = false; // FEST_ON: undefined until the server says it is not switched off
+function festNow(d) {
+  if (xmasOn(d)) return 'xmas';
+  var c = CNY[d.getFullYear()];
+  if (c) { var n = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(d.getFullYear(), c[0], c[1])) / 864e5); if (n >= -5 && n <= 2) return 'cny'; }
+  return d.getMonth() === 3 && d.getDate() >= 11 && d.getDate() <= 16 ? 'songkran' : '';
+}
+function festPick() { var q = /[?&]fest=([a-z]+)/.exec(location.search); return q && FEST[q[1]] ? q[1] : festNow(new Date()); } // ?fest=cny previews a theme on the sign-in page
+function festForced() { return /[?&]fest=/.test(location.search); }
+function festParts(k) { var c = CNY[new Date().getFullYear()]; return k === 'xmas' ? [xmasSnow(), xmasCard()] : k === 'cny' ? cnyArt(festForced() || (c && new Date().getFullYear() === 2027)) : songkranArt(); }
+// The sign-in page never waits for this: it opens plain and the decoration is added when the answer comes; no answer = no decoration
+function festAsk() {
+  var k = festPick(); if (!k || FEST_ASKED || FEST_ON) return; FEST_ASKED = true;
+  fetch('/api/theme').then(function (r) { return r.ok ? r.json() : { off: true }; }).then(function (j) {
+    if (j.off) return; FEST_ON = true;
+    var m = document.querySelector('.signin'), c = document.getElementById('loginForm'); if (!m || !c) return;
+    var a = festParts(k); m.classList.add('fs-' + k); m.querySelector('.lg-shell').insertAdjacentHTML('beforebegin', a[0]); c.insertAdjacentHTML('afterbegin', a[1]);
+  }).catch(function () {});
+}
+function festRnd(i, k) { var v = Math.sin((i + 1) * k) * 43758.5; return v - Math.floor(v); }
+function festFall(n, arts) {
+  var h = '';
+  for (var i = 0; i < n; i++) { var z = festRnd(i, 3.7), d = 19 - z * 7; h += '<i style="--x:' + (festRnd(i, 12.9) * 100).toFixed(1) + '%;--s:' + (11 + z * 13).toFixed(0) + 'px;--o:' + (.5 + festRnd(i, 5.1) * .45).toFixed(2) + ';--a:' + (festRnd(i, 7.3) * 80 - 40).toFixed(0) + 'px;--d:' + d.toFixed(1) + 's;--w:-' + (festRnd(i, 9.1) * d).toFixed(1) + 's"><svg viewBox="-12 -12 24 24">' + arts[i % arts.length] + '</svg></i>'; }
+  return h;
+}
+function five(fn) { return [0, 72, 144, 216, 288].map(fn).join(''); }
+function cnyArt(goat) {
+  var han = ' text-anchor="middle" font-weight="700" fill="#B3121F" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, Noto Sans SC, sans-serif">';
+  var cloud = function (x, y, k, c, l) { return '<g transform="translate(' + x + ' ' + y + ') scale(' + k + ')"><path d="M-46 14 Q-58 14 -56 3 Q-52 -8 -40 -6 Q-36 -22 -18 -20 Q-4 -32 12 -20 Q30 -24 34 -8 Q50 -10 54 2 Q56 14 44 14 Z" fill="' + c + '"/><path d="M-40 4 Q-32 -4 -26 4 Q-24 10 -30 9 M-8 -4 Q2 -14 12 -4 Q16 6 6 6 Q1 4 4 0 M30 4 Q38 -3 43 4" fill="none" stroke="' + l + '" stroke-width="2.6" stroke-linecap="round"/></g>'; };
+  var bloom = function (b) { return '<g transform="translate(' + b[0] + ' ' + b[1] + ') scale(' + b[2] + ')">' + five(function (a) { return '<circle cy="-8" r="7" fill="' + (a % 144 ? '#FF9DB4' : '#FFB8C8') + '" transform="rotate(' + a + ')"/>'; }) + '<circle r="4" fill="#FFE08A"/>' + five(function (a) { return '<circle cy="-6" r="1.1" fill="#C9264A" transform="rotate(' + (a + 36) + ')"/>'; }) + '</g>'; };
+  var lamp = function (len, k, ch) { return '<path d="M0 -10 V' + len + '" stroke="#E9B949" stroke-width="2"/><g transform="translate(0 ' + len + ') scale(' + k + ')"><rect x="-16" width="32" height="9" rx="3" fill="#E9B949"/><ellipse cy="42" rx="46" ry="36" fill="#D8202F"/><ellipse cy="42" rx="30" ry="36" fill="#E8343F"/><ellipse cy="42" rx="12" ry="36" fill="#F2524F"/><circle cy="42" r="19" fill="#FFD36B"/><text y="51" font-size="25"' + han + ch + '</text><rect x="-16" y="75" width="32" height="9" rx="3" fill="#E9B949"/><path d="M0 84 V94 M-8 96 V128 M-4 96 V134 M0 96 V136 M4 96 V134 M8 96 V128" stroke="#FFCB52" stroke-width="2.4" stroke-linecap="round"/><circle cy="95" r="5" fill="#D8202F"/></g>'; };
+  var head = '<path d="M44 42 Q22 40 20 22 Q20 10 32 12 Q26 20 34 28 Q42 34 52 32 Z M88 42 Q110 40 112 22 Q112 10 100 12 Q106 20 98 28 Q90 34 80 32 Z" fill="#E2B04A"/><path d="M42 50 Q26 46 20 56 Q28 66 44 60 Z M90 50 Q106 46 112 56 Q104 66 88 60 Z" fill="#F3E4CE"/><path d="M40 52 Q40 32 66 32 Q92 32 92 52 Q92 84 66 88 Q40 84 40 52 Z" fill="#FFF4E3"/><path d="M42 44 Q40 30 54 32 Q56 22 68 25 Q80 22 82 32 Q92 32 90 44 Q82 50 76 43 Q68 50 60 43 Q50 50 42 44 Z" fill="#fff"/><circle cx="54" cy="58" r="3.4" fill="#2B1B2E"/><circle cx="78" cy="58" r="3.4" fill="#2B1B2E"/><circle cx="55" cy="56.8" r="1.1" fill="#fff"/><circle cx="79" cy="56.8" r="1.1" fill="#fff"/><circle cx="47" cy="66" r="4.5" fill="#FF9D9D" opacity=".6"/><circle cx="85" cy="66" r="4.5" fill="#FF9D9D" opacity=".6"/><path d="M62 69 H70 L66 73 Z" fill="#C97B72"/><path d="M66 73 Q62 78 58 75 M66 73 Q70 78 74 75" stroke="#8A4E48" stroke-width="1.8" fill="none" stroke-linecap="round"/>';
+  var body = '<path d="M48 128 V160 M62 132 V162 M78 132 V162 M90 128 V160" stroke="#F3E4CE" stroke-width="11" stroke-linecap="round"/><path d="M48 158 V163 M62 160 V165 M78 160 V165 M90 158 V163" stroke="#5A3A28" stroke-width="11" stroke-linecap="round"/><path d="M36 116 Q28 104 38 96 Q38 82 54 84 Q66 74 80 84 Q96 82 98 96 Q110 104 100 118 Q102 132 88 134 Q78 144 66 137 Q52 144 46 134 Q32 132 36 116 Z" fill="#fff"/><path d="M74 108 q6 -7 12 0 M56 122 q6 -7 12 0" fill="none" stroke="#E3D6C6" stroke-width="2.6" stroke-linecap="round"/>';
+  var gift = '<path d="M44 90 Q66 102 88 90 L90 98 Q66 111 42 98 Z" fill="#D8202F"/><circle cx="66" cy="103" r="6" fill="#FFCB52"/><g class="fs-give"><g transform="rotate(-8 30 116)"><rect x="12" y="96" width="34" height="46" rx="4" fill="#D8202F"/><path d="M12 100 Q29 118 46 100" fill="none" stroke="#FFCB52" stroke-width="2"/><circle cx="29" cy="119" r="9" fill="#FFCB52"/><text x="29" y="123.5" font-size="12"' + han + '福</text></g><circle cx="46" cy="118" r="8" fill="#FFF4E3"/></g>';
+  return ['<div class="fs-bg" aria-hidden="true">' + festFall(26, ['<path d="M0 -9 Q8 -5 5 4 Q0 10 -5 4 Q-8 -5 0 -9 Z" fill="#FFB3C4"/><path d="M0 -6 V4" stroke="#F0809B"/>']) + '<svg class="fs-corner" viewBox="0 0 330 190"><path d="M-10 26 Q70 30 130 66 Q170 88 236 84 M84 42 Q110 20 158 22 M130 66 Q138 104 182 128 M190 88 Q230 108 268 104" fill="none" stroke="#5B2B26" stroke-width="7" stroke-linecap="round"/>' +
+      [[40, 30, 1.1], [92, 42, 1], [128, 24, 1.05], [158, 22, .8], [126, 68, 1.25], [160, 84, .9], [150, 108, 1], [184, 128, 1.1], [206, 84, 1.15], [238, 84, .9], [270, 104, 1], [66, 20, .75]].map(bloom).join('') + '</svg></div>',
+    '<div class="fs-deco" aria-hidden="true">' + (goat ? '<svg class="fs-peek" viewBox="14 6 104 84">' + head + '</svg>' : '') +
+      '<svg class="fs-cap" style="top:-34px;height:74px" viewBox="0 0 454 74">' + cloud(48, 42, 1, '#FFD977', '#C98A1B') + cloud(410, 42, .95, '#FFD977', '#C98A1B') + cloud(130, 40, .8, '#FFE7A8', '#D29A2E') + cloud(326, 40, .8, '#FFE7A8', '#D29A2E') + cloud(228, 36, 1.12, '#FFD977', '#C98A1B') + '</svg>' +
+      (goat ? '<svg class="fs-side" style="right:-112px;bottom:26px;width:132px" viewBox="0 0 132 190">' + cloud(66, 172, 1.12, '#FFD977', '#C98A1B') + body + head + gift + '</svg>' : '') +
+      '<svg class="fs-side fs-lamp" style="left:-96px;top:-96px;width:110px;height:330px" viewBox="-55 0 110 330">' + lamp(96, .95, '福') + '</svg><svg class="fs-side fs-lamp r" style="right:-104px;top:-96px;width:90px;height:260px" viewBox="-45 0 90 260">' + lamp(56, .74, '春') + '</svg></div>'];
+}
+function songkranArt() {
+  var petal = '<path d="M0 -9 Q9 -4 5 5 Q0 9 -5 5 Q-9 -4 0 -9 Z" fill="#FFD43B"/><path d="M0 -5 V5" stroke="#E8A90C"/>', drop = '<path d="M0 -10 Q8 1 5 6 Q0 11 -5 6 Q-8 1 0 -10 Z" fill="#BDEBFF"/>';
+  var bunch = function (b) { // one hanging spray of golden shower flowers: x, length, scale
+    var s = '', n = Math.floor(b[1] / 9), i, dir;
+    for (i = 0; i < n; i++) for (dir = -1; dir <= 1; dir += 2) s += '<g transform="translate(' + (dir * ((1 - i / n) * 20 + 7) * (.18 + festRnd(i, 4 + dir) * .72)).toFixed(1) + ' ' + (14 + i * 9 + festRnd(i, 8 + dir) * 6).toFixed(1) + ') scale(' + (.62 + (1 - i / n) * .42).toFixed(2) + ') rotate(' + (festRnd(i, 6 + dir) * 90).toFixed(0) + ')">' + five(function (a) { return '<ellipse cy="-6" rx="4.6" ry="6.5" fill="' + (a % 144 ? '#FFD43B' : '#FFC61A') + '" transform="rotate(' + a + ')"/>'; }) + '<circle r="2.4" fill="#C98A0A"/></g>';
+    return '<g transform="translate(' + b[0] + ' 0) scale(' + b[2] + ')"><path d="M0 -10 V' + b[1] + '" stroke="#5E9B3A" stroke-width="2.5"/>' + s + '</g>';
+  };
+  var run = function (a) { var x = a[0], y = a[1], w = a[2]; return '<path d="M' + (x - w) + ' 34 C' + (x - w * .5) + ' ' + y * .55 + ' ' + (x - w * .62) + ' ' + (y - w * 2) + ' ' + (x - w * .8) + ' ' + (y - w * .9) + ' A' + w * .86 + ' ' + w * .95 + ' 0 1 0 ' + (x + w * .8) + ' ' + (y - w * .9) + ' C' + (x + w * .62) + ' ' + (y - w * 2) + ' ' + (x + w * .5) + ' ' + y * .55 + ' ' + (x + w) + ' 34 Z" fill="#38B6F6"/><ellipse cx="' + (x - w * .25) + '" cy="' + (y - w * .5) + '" rx="' + w * .2 + '" ry="' + w * .38 + '" fill="#fff" opacity=".85"/>'; };
+  var splash = function (x, y, k) { return '<g transform="translate(' + x + ' ' + y + ') scale(' + k + ')"><path d="M-34 14 Q-30 2 -40 -10 Q-22 -6 -18 4 Q-16 -14 -22 -28 Q-6 -18 -2 0 Q4 -16 16 -26 Q14 -8 16 3 Q24 -8 38 -10 Q30 2 34 14 Z" fill="#7ED6FF"/><path d="M-28 12 Q-26 2 -32 -5 M-12 6 Q-11 -8 -16 -19 M9 6 Q8 -8 12 -17" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/><g fill="#C9F1FF"><circle cx="-46" cy="-18" r="3.6"/><circle cx="-26" cy="-38" r="4"/><circle cy="-32" r="3"/><circle cx="22" cy="-38" r="4.4"/><circle cx="46" cy="-18" r="3"/></g></g>'; };
+  var head = '<path d="M70 42 Q100 26 104 56 Q102 88 76 82 Z" fill="#7F9CC4"/><path d="M74 50 Q92 40 94 58 Q92 76 78 74 Z" fill="#F2B6C6"/><path d="M34 66 Q14 66 10 44 Q8 26 14 14" fill="none" stroke="#93AFD6" stroke-width="15" stroke-linecap="round"/><path d="M4 32 h12 M4 42 h13 M8 53 h11" stroke="#7F9CC4" stroke-width="2" stroke-linecap="round"/><circle cx="56" cy="64" r="28" fill="#93AFD6"/><circle cx="46" cy="60" r="3.6" fill="#24304F"/><circle cx="47" cy="58.7" r="1.2" fill="#fff"/><circle cx="50" cy="73" r="5" fill="#FF9DB0" opacity=".65"/><path d="M34 80 Q40 88 50 84" stroke="#5E7BA6" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M36 42 Q56 30 78 44" stroke="#fff" stroke-width="9" stroke-linecap="round" fill="none"/>' +
+    [[36, 43], [46, 37], [57, 35.5], [68, 38], [78, 45]].map(function (c, i) { return '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="5.5" fill="' + (i % 2 ? '#FFD43B' : '#FF6F9F') + '"/>'; }).join('');
+  var body = '<path d="M46 118 V160 M66 122 V160 M88 122 V160 M106 118 V160" stroke="#7F9CC4" stroke-width="17" stroke-linecap="round"/><path d="M41 163 h10 M61 163 h10 M83 163 h10 M101 163 h10" stroke="#E8F0FB" stroke-width="4" stroke-linecap="round"/><ellipse cx="80" cy="108" rx="42" ry="34" fill="#93AFD6"/><path d="M118 100 Q130 108 126 124" stroke="#7F9CC4" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M52 82 Q80 70 110 86 L116 116 Q84 126 52 114 Z" fill="#E8366F"/><path d="M52 114 Q84 126 116 116 M54 92 Q82 82 112 94" stroke="#FFD43B" stroke-width="4" fill="none"/><g fill="#FFD43B"><circle cx="70" cy="102" r="4"/><circle cx="86" cy="104" r="4"/><circle cx="101" cy="104" r="4"/></g>';
+  var spray = '<g class="fs-spray"><g fill="none" stroke-linecap="round"><path d="M16 8 Q16 -70 34 -112" stroke="#C9F1FF" stroke-width="5"/><path d="M16 8 Q24 -62 66 -88" stroke="#7ED6FF" stroke-width="7"/><path d="M16 8 Q34 -40 88 -46" stroke="#7ED6FF" stroke-width="5"/></g><g fill="#D6F5FF"><circle cx="38" cy="-126" r="5"/><circle cx="52" cy="-114" r="3.5"/><circle cx="78" cy="-94" r="5"/><circle cx="84" cy="-78" r="3.5"/><circle cx="100" cy="-44" r="5"/><circle cx="58" cy="-68" r="3"/></g></g>';
+  // both wave paths repeat every quarter of the width, so sliding by half of it has no seam
+  var wave = function (c, fill, y, a) { var d = 'M0 ' + y; for (var i = 0; i < 16; i++) d += ' q50 ' + (i % 2 ? a : -a) + ' 100 0'; return '<svg class="fs-wave ' + c + '" viewBox="0 0 1600 90" preserveAspectRatio="none"><path d="' + d + ' V90 H0 Z" fill="' + fill + '" opacity=".5"/></svg>'; };
+  return ['<div class="fs-bg" aria-hidden="true">' + wave('', '#2FA8EE', 38, 26) + wave('b', '#8FDCFF', 58, 22) + festFall(28, [petal, drop, petal]) + '<svg class="fs-corner" viewBox="0 0 360 230">' +
+      [[10, 4, 20], [70, 2, 31], [130, 0, 14], [190, -2, 25], [250, -4, 12]].map(function (l) { return '<path d="M0 0 Q14 -16 40 -10 Q30 12 0 0 Z" fill="' + (l[2] % 2 ? '#3E8E4B' : '#57A85C') + '" transform="translate(' + l[0] + ' ' + l[1] + ') rotate(' + l[2] + ')"/>'; }).join('') +
+      [[30, 196, 1], [84, 112, 1], [140, 128, .95], [196, 92, .9], [246, 104, .85], [296, 60, .8]].map(bunch).join('') + '</svg></div>',
+    '<div class="fs-deco" aria-hidden="true"><svg class="fs-peek" viewBox="0 6 112 86">' + head + '</svg><svg class="fs-cap" style="top:-26px;height:92px" viewBox="0 0 454 92">' + splash(92, 22, .9) + splash(236, 20, .72) + splash(366, 22, .95) +
+      [[14, 70, 8], [40, 54, 6], [66, 46, 5], [388, 48, 5], [416, 60, 7], [441, 80, 8]].map(run).join('') + '<path d="M0 34 Q0 22 14 22 Q40 16 62 24 T118 23 T176 24 T236 22 T296 24 T352 22 T410 23 Q454 16 454 36 Q440 46 420 40 Q396 48 372 40 Q340 47 308 40 Q272 47 236 40 Q200 47 168 40 Q134 47 104 40 Q74 48 46 40 Q14 46 0 34 Z" fill="#38B6F6"/><path d="M10 28 Q36 21 60 28 T116 28 T174 28 T234 27 T294 28 T350 27 T440 28" fill="none" stroke="#D9F5FF" stroke-width="3.4" stroke-linecap="round"/></svg>' +
+      '<svg class="fs-side" style="right:-117px;bottom:14px;width:128px" viewBox="0 0 132 176">' + spray + body + head + '</svg></div>'];
+}
+function festCard() {
+  var off = !!(CFG.fest && CFG.fest.off), now = festNow(new Date()), dis = FY !== CUR_FY ? ' disabled' : '', y = new Date().getFullYear(), t = new Date(), c = [y, y + 1].map(function (v) { return CNY[v] && new Date(v, CNY[v][0], CNY[v][1]); }).filter(function (d) { return d && t < new Date(+d + 3 * 864e5); })[0];
+  var day = function (d) { return d.getDate() + ' ' + MONTHS[(d.getMonth() + 3) % 12]; };
+  return '<div class="panel glass c12 cfg-card"><div class="panel-head"><div><h2>' + ico('info', 18) + ' การตกแต่งตามเทศกาล</h2><p class="sub">หน้าเข้าสู่ระบบและการ์ดปีใหม่เปลี่ยนตามเทศกาล แล้วกลับเป็นแบบเดิมเอง</p></div>' +
+      chip({ t: off ? 'ปิดอยู่' : now ? 'กำลังแสดง: ' + FEST[now] : 'รอเทศกาล', c: off || !now ? 'mute' : 'ok', i: off ? 'lock' : now ? 'check' : 'clock' }) + '</div>' +
+    '<label class="switch"><input type="checkbox" role="switch" data-cfgf="on"' + (off ? '' : ' checked') + dis + '><span class="sw-track" aria-hidden="true"><i></i></span><span><b>แสดงการตกแต่งตามเทศกาล</b><small>ปิดเมื่อมีเหตุการณ์ที่ไม่เหมาะกับการตกแต่ง เช่น ช่วงไว้อาลัย · มีผลภายใน 1–2 นาที</small></span></label>' +
+    '<p class="small muted" style="margin:0">' + ico('clock', 13) + ' คริสต์มาส–ปีใหม่ 15 ธ.ค.–7 ม.ค.' + (c ? ' · ตรุษจีน ' + day(new Date(+c - 5 * 864e5)) + '–' + day(new Date(+c + 2 * 864e5)) + ' ' + (c.getFullYear() + 543) : '') + ' · สงกรานต์ 11–16 เม.ย.</p></div>';
+}
 function vLogin() {
-  var xm = xmasOn(new Date());
-  return '<main class="signin' + (xm ? ' xm' : '') + '"><div class="lg-bg" aria-hidden="true"><i class="o1"></i><i class="o2"></i><i class="o3"></i><b></b></div>' + (xm ? xmasSnow() : '') + '<div class="lg-shell">' +
+  if (!API && FEST_ON === undefined) FEST_ON = !(CFG.fest && CFG.fest.off); // mock-up: no server to ask
+  var xm = festPick(), art = xm && FEST_ON ? festParts(xm) : ['', ''];
+  return '<main class="signin' + (xm ? ' xm' : '') + (art[0] ? ' fs-' + xm : '') + '"><div class="lg-bg" aria-hidden="true"><i class="o1"></i><i class="o2"></i><i class="o3"></i><b></b></div>' + art[0] + '<div class="lg-shell">' +
     '<section class="lg-hero" aria-label="เกี่ยวกับระบบ"><span class="lg-pill"><i></i>กองประเมินผล · การยางแห่งประเทศไทย</span>' +
       '<h1>รายงานผล<br>Core Business Enablers<br><em>ครบ 8 ตัวชี้วัด ในที่เดียว</em></h1>' +
       '<p class="lg-sub">กรอกแผน รายงานผล แนบหลักฐาน และติดตามคะแนนตามเกณฑ์ SE-AM</p>' + heroArt() + '</section>' +
-    '<form class="lg-card" id="loginForm" novalidate>' + (xm ? xmasCard() : '') + '<img class="lg-card-logo" src="assets/cbe-logo.png" width="880" height="332" alt="CBE Core Business Enablers">' +
+    '<form class="lg-card" id="loginForm" novalidate>' + art[1] + '<img class="lg-card-logo" src="assets/cbe-logo.png" width="880" height="332" alt="CBE Core Business Enablers">' +
       '<div class="lg-brand"><p class="lg-sys">CBE Reporting System</p><p>ระบบรายงานผล Core Business Enablers</p></div><div class="lg-head"><h2>เข้าสู่ระบบ</h2></div>' +
       '<div><label class="lg-label" for="em">รหัสพนักงาน</label><div class="lg-input">' + ico('users', 19) + '<input id="em" inputmode="numeric" maxlength="4" autocomplete="username" placeholder="รหัส 4 หลัก" autofocus></div></div>' +
       '<div><label class="lg-label" for="pw">รหัสผ่าน</label><div class="lg-input">' + ico('lock', 19) + '<input id="pw" type="password" autocomplete="current-password" placeholder="••••••••">' +
@@ -4103,7 +4201,7 @@ var NY_SEEN = false;
 function nyAsk() {
   if (NY_SEEN) return; NY_SEEN = true;
   var d = new Date(), force = /[?&]greet=1\b/.test(location.search), key = 'cbe:ny' + nyYear(d) + ':' + ((API && API.me && API.me.id) || U.role);
-  if (!force) { if (!nyOn(d)) return; try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) { return; } } // storage blocked: stay quiet instead of showing it on every load
+  if (!force) { if (!nyOn(d) || (CFG.fest && CFG.fest.off)) return; try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) { return; } } // storage blocked: stay quiet instead of showing it on every load
   nyOpen(nyName(API && API.me ? API.me.name : ''), nyYear(d));
 }
 function nyPara(x, y, k) { // rubber tree: tapping cut and latex cup
@@ -4473,6 +4571,12 @@ document.addEventListener('change', function (e) {
     if (!P2[q4[0]].plan && !P2[q4[0]].gap) delete P2[q4[0]];
     store('cfg' + FY, CFG); logIt((t.checked ? 'เปิด' : 'ปิด') + 'การกรอก' + WIN_DEF[q4[1]][0] + ' เฉพาะแบบฟอร์ม ' + q4[0] + ' (กรณีพิเศษ)');
     toast((t.checked ? 'เปิด' : 'ปิด') + WIN_DEF[q4[1]][0] + ' ให้ ' + q4[0] + ' แล้ว · ไม่แจ้งเตือน LINE', t.checked ? 'check' : 'lock'); return render();
+  }
+  if (d.cfgf) {
+    if (!isAudit() || FY !== CUR_FY) return render();
+    if (t.checked) delete CFG.fest; else CFG.fest = { off: true };
+    store('cfg' + FY, CFG); logIt((t.checked ? 'เปิด' : 'ปิด') + 'การตกแต่งตามเทศกาล');
+    toast((t.checked ? 'เปิด' : 'ปิด') + 'การตกแต่งตามเทศกาลแล้ว', t.checked ? 'check' : 'lock'); return render();
   }
   if (d.cfgr) {
     if (!isAudit() || FY !== CUR_FY) return render();
