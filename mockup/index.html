@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-23.2">
+<meta name="cbe-build" content="2026-12-23.3">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -1478,7 +1478,7 @@ td, th, .trow, .pl td, .doc, .lib-head { border-color: var(--hair-in) !important
 .ny-tx h2 { margin: 0; font: 600 2.75em/1.35 Mali, var(--font); color: #FFE3A1; } .ny-tx b { display: block; margin: .1em 0 .35em; font: 600 1.42em/1.4 Mali, var(--font); color: #fff; overflow-wrap: anywhere; } .ny-tx p { margin: 0; font-size: 1.06em; line-height: 1.6; color: #E8F0FF; }
 .ny-from { position: absolute; left: 0; right: 0; bottom: 1.8%; display: flex; gap: .7em; align-items: center; justify-content: center; text-align: left; font-size: .92em; line-height: 1.4; color: #17305C; } .ny-from img { width: 2.9em; height: 2.9em; border-radius: 50%; background: #fff; } .ny-from b { display: block; font-size: 1.12em; }
 @media print { .ny { display: none; } }
-/* ===== sign-in: Christmas decoration (15–31 ธ.ค. every year, see xmasOn) ===== */
+/* ===== sign-in: Christmas decoration (15 ธ.ค.–7 ม.ค. every year, see nyOn) ===== */
 .signin.xm { overflow: hidden; overflow: clip; padding-top: 76px; }
 @media (max-height: 760px) { .signin.xm { padding-top: 60px; padding-bottom: 16px; } }
 .xm-snow { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
@@ -2520,8 +2520,8 @@ function vConfig() {
     '<div class="grid">' + cards + repCard() + partCard() + (FY === CUR_FY ? annCard() : '') + '</div></section>';
 }
 
-/* Christmas decoration on the sign-in page: 15–31 ธ.ค. (visitor's clock), no assets, decorative only */
-function xmasOn(d) { return d.getMonth() === 11 && d.getDate() >= 15; }
+/* Christmas decoration on the sign-in page: 15 ธ.ค.–7 ม.ค. (visitor's clock), no assets, decorative only */
+function xmasOn(d) { return nyOn(d); } // same season as the New Year card
 function xmasSnow() {
   var h = '';
   for (var i = 0; i < 44; i++) {
