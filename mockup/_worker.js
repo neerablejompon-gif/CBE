@@ -504,9 +504,19 @@ async function archive(req, env, code = 'ARCHIVE') {
 const own = (u, key) => { const [ind, part] = key.split('|'); return u.role === 'reporter' && ind === u.ind && (!u.part || part === u.part); };
 // SCM (SM/CM) and KMIM (KM/IM) are sent and reviewed per part: wf key "IND|PART"; single-part indicators keep "IND"
 const wfKeyOf = (ind, part) => (IND_PARTS[ind] || []).length > 1 && part ? ind + '|' + part : ind;
-const wfOf = (st, ind, part) => st.wf[wfKeyOf(ind, part)] || st.wf[ind] || 'draft';
-const wfInd = (st, ind) => { const a = (IND_PARTS[ind] || [ind]).map(p => wfOf(st, ind, p)); return a.every(x => x === 'approved') ? 'approved' : a.includes('submitted') ? 'submitted' : a.includes('returned') ? 'returned' : 'draft'; };
-const editable = (st, u) => ['draft', 'returned'].includes(wfOf(st, u.ind, u.part));
+// Each month is sent and reviewed on its own: wf key + "@month" (ต.ค. = 0). FY 2570 ต.ค.–ธ.ค. are one round, kept under the plain key.
+// Same rule as rk() in index.html
+const rk = (fy, m) => fy === 2570 && m < 3 ? '' : '@' + m;
+const bare = k => k.replace(/@\d+/, '');
+const wfOf = (st, ind, part, r = '') => st.wf[wfKeyOf(ind, part) + r] || st.wf[ind + r] || 'draft';
+const wfInd = (st, ind, r = '') => { const a = (IND_PARTS[ind] || [ind]).map(p => wfOf(st, ind, p, r)); return a.every(x => x === 'approved') ? 'approved' : a.includes('submitted') ? 'submitted' : a.includes('returned') ? 'returned' : 'draft'; };
+const unsent = (st, u, r) => ['draft', 'returned'].includes(wfOf(st, u.ind, u.part, r));
+// Texts, evidence and plans are shared by all months: editable while any round up to now is not with กปม.
+const editable = (st, u, fy) => { for (let m = fyMonth(bkk()); m >= 0; m--) if (unsent(st, u, rk(fy, m))) return true; return false; };
+// The round a reporter names in a wf / wfnote key: their own form, a month that has begun, not yet sent
+const sendKey = (st, u, fy, k) => { for (let m = fyMonth(bkk()); m >= 0; m--) if (k === wfKeyOf(u.ind, u.part) + rk(fy, m)) return unsent(st, u, rk(fy, m)); return false; };
+// Results of month i: closed after the deadline or once its round is sent; a returned round opens again
+const monthShut = (st, u, fy, i, from) => { const w = wfOf(st, u.ind, u.part, rk(fy, i)); return w === 'returned' ? '' : w !== 'draft' ? `ผลเดือน ${MONTHS[i]} ส่งตรวจแล้ว แก้ไขได้เมื่อ กปม. ส่งกลับ` : i < from ? `ผลเดือน ${MONTHS[i]} ปิดรอบแล้ว ขอให้ กปม. ปลดล็อกเพื่อแก้ย้อนหลัง` : ''; };
 // Plan-entry windows (store cfg, set by กปม.): missing = open; dates are Bangkok calendar days YYYY-MM-DD
 // cfg "parts" opens plan entry for chosen forms only (e.g. { CM: { plan: true, gap: true } }); onCfgChange ignores it, so no LINE notice
 const planClosed = (st, k, part) => { if (part && ((st.cfg.parts || {})[part] || {})[k]) return false; const c = st.cfg[k] || {}, d = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); return c.open === false || (c.from && d < c.from) || (c.to && d > c.to); };
@@ -520,15 +530,15 @@ async function check(env, fy, u, st, op) {
     if (audit && isSelf(u, ...op.k.split('|').slice(0, 2))) fail(403, SELF_MSG);
     if (audit && !op.k.endsWith('|self')) { op.v = Object.assign({}, st.patch[op.k] || {}, { remark: String((op.v || {}).remark || '').slice(0, 5000) }); return; }
     if (!own(u, op.k)) fail(403, 'แก้ไขได้เฉพาะส่วนที่รับผิดชอบ');
-    if (!editable(st, u)) fail(409, 'รายงานนี้ส่งตรวจแล้ว แก้ไขได้เมื่อ กปม. ส่งกลับ');
+    if (!editable(st, u, fy)) fail(409, 'รายงานนี้ส่งตรวจแล้ว แก้ไขได้เมื่อ กปม. ส่งกลับ');
     if (op.v && Array.isArray(op.v.res) && !op.k.endsWith('|self') && !st.unlock[op.k]) {
       const old = st.patch[op.k] && st.patch[op.k].res || ((await findLevel(env, fy, op.k)).L || { steps: [] }).steps.map(x => x.result), from = openFrom(st);
-      op.v.res.forEach((r, si) => { for (let i = 0; i < from; i++) if ((+(r || [])[i] || 0) !== (+((old[si] || [])[i]) || 0)) fail(409, `ผลเดือน ${MONTHS[i]} ปิดรอบแล้ว ขอให้ กปม. ปลดล็อกเพื่อแก้ย้อนหลัง`); });
+      op.v.res.forEach((r, si) => { for (let i = 0; i < 12; i++) { const why = monthShut(st, u, fy, i, from); if (why && (+(r || [])[i] || 0) !== (+((old[si] || [])[i]) || 0)) fail(409, why); } });
     }
     // steps the unit added (cs) and GAP steps (gs): booked months stay closed too, compared as monthly totals so adding or removing an empty step is fine
     if (op.v && !op.k.endsWith('|self') && !st.unlock[op.k]) {
       const was = st.patch[op.k] || {}, from = openFrom(st), tot = (a, i) => (Array.isArray(a) ? a : []).reduce((n, x) => n + (+((x && x.r) || [])[i] || 0), 0);
-      ['cs', 'gs'].forEach(f => { if (Array.isArray(op.v[f])) for (let i = 0; i < from; i++) if (tot(op.v[f], i) !== tot(was[f], i)) fail(409, `ผลเดือน ${MONTHS[i]} ปิดรอบแล้ว ขอให้ กปม. ปลดล็อกเพื่อแก้ย้อนหลัง`); });
+      ['cs', 'gs'].forEach(f => { if (Array.isArray(op.v[f])) for (let i = 0; i < 12; i++) { const why = monthShut(st, u, fy, i, from); if (why && tot(op.v[f], i) !== tot(was[f], i)) fail(409, why); } });
     }
     const prev = st.patch[op.k] || {};
     if (op.v && Array.isArray(op.v.plan) && planClosed(st, 'plan', op.k.split('|')[1])) {
@@ -542,12 +552,12 @@ async function check(env, fy, u, st, op) {
     if (op.v && Array.isArray(op.v.gs) && planClosed(st, 'gap', op.k.split('|')[1]) && plans(op.v.gs) !== plans(prev.gs || (Array.isArray(prev.gapPlan) && prev.gapPlan.some(Number) ? [{ p: prev.gapPlan }] : []))) fail(409, 'ปิดรับการแก้ไขแผนปรับปรุง GAP แล้ว');
   } else if (op.s === 'ai') {
     fail(403, 'ผล AI บันทึกโดยระบบเท่านั้น');
-  } else if (audit && (op.s === 'wf' ? isSelf(u, ...op.k.split('|').slice(0, 2)) : op.s === 'wfnote' ? isSelf(u, ...op.k.split(':')[0].split('|').slice(0, 2)) : op.s === 'tri' || op.s === 'trinote' ? isSelf(u, ...op.k.split('|').slice(1, 3)) : op.s === 'pfb' || op.s === 'pfsent' || op.s === 'prv' ? isSelf(u, ...op.k.split('|').slice(0, 2)) : op.s === 'snap' ? isSelf(u, ...op.k.split('|').slice(1, 3)) : op.s === 'unlock' ? isSelf(u, ...op.k.split('|').slice(0, 2)) : false)) {
+  } else if (audit && (op.s === 'wf' ? isSelf(u, ...bare(op.k).split('|').slice(0, 2)) : op.s === 'wfnote' ? isSelf(u, ...bare(op.k).split(':')[0].split('|').slice(0, 2)) : op.s === 'tri' || op.s === 'trinote' ? isSelf(u, ...op.k.split('|').slice(1, 3)) : op.s === 'pfb' || op.s === 'pfsent' || op.s === 'prv' ? isSelf(u, ...op.k.split('|').slice(0, 2)) : op.s === 'snap' ? isSelf(u, ...op.k.split('|').slice(1, 3)) : op.s === 'unlock' ? isSelf(u, ...op.k.split('|').slice(0, 2)) : false)) {
     fail(403, SELF_MSG);
   } else if (op.s === 'wf') {
-    if (audit ? !WF.includes(op.v) : !(reporter && op.k === wfKeyOf(u.ind, u.part) && op.v === 'submitted' && editable(st, u))) fail(403, 'ไม่มีสิทธิ์เปลี่ยนสถานะรายงานนี้');
+    if (audit ? !WF.includes(op.v) : !(reporter && op.v === 'submitted' && sendKey(st, u, fy, op.k))) fail(403, 'ไม่มีสิทธิ์เปลี่ยนสถานะรายงานนี้');
   } else if (op.s === 'wfnote') {
-    if (!audit && !(reporter && op.k === wfKeyOf(u.ind, u.part) + ':sent')) fail(403, 'ไม่มีสิทธิ์แก้หมายเหตุนี้');
+    if (!audit && !(reporter && op.k.endsWith(':sent') && sendKey(st, u, fy, op.k.slice(0, -5)))) fail(403, 'ไม่มีสิทธิ์แก้หมายเหตุนี้');
   } else if (op.s === 'unlock') {
     if (!audit && !(reporter && op.v == null && op.k.startsWith(u.ind + '|'))) fail(403, 'เฉพาะ กปม. ปลดล็อกได้');
   } else if (!audit) fail(403, 'เฉพาะ กปม.');
@@ -624,7 +634,7 @@ async function save(req, env, fy, ctx) {
   const cfgBefore = JSON.parse(JSON.stringify(st.cfg));
   // Submitting closes every past-month unlock of that indicator
   ops.filter(op => op.s === 'wf' && op.v === 'submitted').forEach(op => Object.keys(st.unlock).forEach(k => {
-    if (k.startsWith(op.k + '|') && !byKey['unlock\n' + k]) ops.push(byKey['unlock\n' + k] = { s: 'unlock', k, v: null });
+    if (k.startsWith(bare(op.k) + '|') && !byKey['unlock\n' + k]) ops.push(byKey['unlock\n' + k] = { s: 'unlock', k, v: null });
   }));
   const when = await writeState(env, fy, at, ops, u);
   await appendRows(env, env.SYSTEM_SHEET_ID, 'log!A:D', logs.map(w => [when, u.id, label(u), w]));
@@ -931,7 +941,7 @@ async function upload(req, env, fy) {
   if (!env.FILES_FOLDER_ID) fail(501, 'ยังไม่ได้ตั้งค่าโฟลเดอร์เก็บไฟล์หลักฐาน');
   if (!own(u, key)) fail(403, 'แนบไฟล์ได้เฉพาะส่วนที่รับผิดชอบ');
   if (!FILE_TYPES[ext]) fail(415, 'ไม่รองรับไฟล์ .' + ext);
-  if (!editable((await loadState(env, fy)).st, u)) fail(409, 'รายงานนี้ส่งตรวจแล้ว แก้ไขได้เมื่อ กปม. ส่งกลับ');
+  if (!editable((await loadState(env, fy)).st, u, fy)) fail(409, 'รายงานนี้ส่งตรวจแล้ว แก้ไขได้เมื่อ กปม. ส่งกลับ');
   const data = await req.arrayBuffer();
   if (data.byteLength > MAX_FILE) fail(413, 'ไฟล์ใหญ่กว่า 10 MB');
   const b = 'cbe' + crypto.randomUUID(), meta = { name, parents: [await levelFolder(env, fy, key)], mimeType: FILE_TYPES[ext], description: key + ' · ' + u.id };
@@ -1405,7 +1415,7 @@ async function reporterMsg(env, fy, st, u, rm, origin, mode) {
   const late = lv.filter(L => behind(L.steps, rm - 1) || behind(L.gsteps, rm - 1)).map(L => [L.label, L.name + (behind(L.gsteps, rm - 1) ? ' · แผน GAP' : '')]);
   const planned = lv.filter(L => allPlanned(L).length), done = planned.filter(levelDone).length;
   const perMonth = MONTHS.map((_, m) => lv.filter(L => dueIn(L.steps, m) || dueIn(L.gsteps, m)).length);
-  const wf = wfOf(st, u.ind, u.part), left = daysTo(due.iso), overdue = left < 0 && wf !== 'approved' && wf !== 'submitted';
+  const wf = wfOf(st, u.ind, u.part, rk(fy, rm)), left = daysTo(due.iso), overdue = left < 0 && wf !== 'approved' && wf !== 'submitted';
   const progress = [box('horizontal', [txt('ความคืบหน้าทั้งปี', { weight: 'bold', color: C.ink, flex: 1 }), txt(`${done} / ${planned.length} ระดับ`, { weight: 'bold', color: C.blue, flex: 0, size: 'sm' })]),
     box('vertical', [bar(planned.length ? done / planned.length * 100 : 0)], { margin: 'md' })].concat(columns(perMonth, rm), [txt('จำนวนระดับที่มีแผนแต่ละเดือน', { size: 'xxs', color: C.mute, margin: 'sm' })]);
   const lists = listBlock('มีแผนเดือน ' + MONTHS[rm], C.ink, now, 8, true).concat(listBlock('ล่าช้า / เลยกำหนด', C.bad, late, 8, !now.length));
@@ -1421,7 +1431,7 @@ async function summaryMsg(env, fy, st, rm, origin, mode) {
   const rowsI = [];
   for (const ind of Object.keys(IND_PARTS)) {
     const lv = await levelsOf(env, fy, st, ind), due = lv.filter(L => allPlanned(L).some(x => cum(x.plan, rm) > 0)), late = due.filter(L => behind(L.steps, rm) || behind(L.gsteps, rm)).length;
-    rowsI.push({ ind, wf: wfInd(st, ind), late, p: due.length ? (due.length - late) / due.length * 100 : null });
+    rowsI.push({ ind, wf: wfInd(st, ind, rk(fy, rm)), late, p: due.length ? (due.length - late) / due.length * 100 : null });
   }
   const n = rowsI.length, sent = rowsI.filter(x => x.wf === 'submitted' || x.wf === 'approved').length, lateTotal = rowsI.reduce((a, x) => a + x.late, 0), status = mode === 'status';
   const CHIP = { draft: ['ยังไม่ส่ง', C.mute], submitted: ['รอตรวจ', C.blue], approved: ['อนุมัติ', C.ok], returned: ['ส่งกลับ', C.bad] };
