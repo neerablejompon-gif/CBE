@@ -3,7 +3,7 @@ const fs = require('fs'), assert = require('assert'), path = require('path'), vm
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'mockup', 'index.html'), 'utf8');
 const grab = name => { const i = html.indexOf('function ' + name + '('); let d = 0, j = html.indexOf('{', i); for (; j < html.length; j++) { if (html[j] === '{') d++; else if (html[j] === '}' && !--d) break; } return html.slice(i, j + 1); };
 let todo = 3, edit = true;
-const c = vm.createContext({ S: { month: 2, view: 'ind', ind: 'RM', confirmSubmit: false, subAck: false }, MONTHS: ['ต.ค.', 'พ.ย.', 'ธ.ค.'], TODO_KIND: [['g', 'ยังขาดหลักฐาน', '', 'bad', 'edit']], ico: () => '', esc: x => x,
+const c = vm.createContext({ S: { month: 2, view: 'ind', ind: 'RM', confirmSubmit: false, subAck: false }, FY: 2570, curMonth: () => 2, roundM: () => 2, roundName: () => 'ไตรมาส 1', rk: () => '', MONTHS: ['ต.ค.', 'พ.ย.', 'ธ.ค.'], TODO_KIND: [['g', 'ยังขาดหลักฐาน', '', 'bad', 'edit']], ico: () => '', esc: x => x,
   myWork: () => ({ todo, subs: [1, 2, 3, 4], groups: todo ? { g: [{ s: { uid: 'a' } }] } : {} }), canEdit: () => edit, indBy: () => ({ code: 'RM' }), userLabel: () => 'ผู้รายงาน RM' });
 vm.runInContext(['submitAsk', 'submitBtn', 'submitDialog'].map(grab).join('\n'), c);
 assert.match(c.submitBtn({}), /ค้าง 3 ประเด็น/); assert.doesNotMatch(c.submitBtn({}), / ready/);
