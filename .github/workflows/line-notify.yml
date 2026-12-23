@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       job:
-        description: 'daily = ตามวันที่วันนี้ · monthly = เตือนผู้รายงาน · summary = สรุปให้ กปม. · closing = ใกล้ปิดช่วงกรอกแผน'
+        description: 'daily = ตามวันที่วันนี้ · monthly = เตือนผู้รายงาน · summary = สรุปให้ กปม. · closing = ใกล้ปิดช่วงกรอกแผน · backup = สำรองข้อมูลทันที'
         type: choice
-        options: [daily, monthly, summary, closing]
+        options: [daily, monthly, summary, closing, backup]
         default: daily
       dry:
         description: 'ทดลองดูข้อความโดยไม่ส่งจริง'
@@ -27,6 +27,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Call /api/notify
+        if: github.event.inputs.job != 'backup'
         env:
           APP_URL: ${{ secrets.CBE_APP_URL }}
           CRON_KEY: ${{ secrets.CBE_CRON_KEY }}
@@ -36,3 +37,12 @@ jobs:
           if [ -z "$APP_URL" ] || [ -z "$CRON_KEY" ]; then echo "Set repository secrets CBE_APP_URL and CBE_CRON_KEY"; exit 1; fi
           curl -fsS --retry 3 --retry-delay 20 -X POST "$APP_URL/api/notify?job=$JOB&dry=$DRY" -H "x-cron-key: $CRON_KEY" -o result.json
           if [ "$DRY" = "1" ]; then cat result.json; else head -c 300 result.json; echo; fi
+      # Monthly backup: the site copies its sheets once a month and answers at once on the other days
+      - name: Call /api/backup
+        if: always() && (github.event_name == 'schedule' || github.event.inputs.job == 'backup')
+        env:
+          APP_URL: ${{ secrets.CBE_APP_URL }}
+          CRON_KEY: ${{ secrets.CBE_CRON_KEY }}
+          FORCE: ${{ github.event.inputs.job == 'backup' && '1' || '0' }}
+        run: |
+          curl -sS --fail-with-body --max-time 240 -X POST "$APP_URL/api/backup?force=$FORCE" -H "x-cron-key: $CRON_KEY"

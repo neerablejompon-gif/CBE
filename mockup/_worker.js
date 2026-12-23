@@ -15,6 +15,7 @@
 //   LINE_CHANNEL_TOKEN  (secret) long-lived channel access token: sends messages
 //   LINE_ADD_URL     add-friend link of the LINE Official Account (https://line.me/R/ti/p/@...)
 //   CRON_KEY         (secret) shared with the GitHub Actions job that calls /api/notify every morning
+//   BACKUP_FOLDER_ID folder for the monthly backup (default: "CBE สำรองข้อมูล" in My Drive of the DRIVE_OAUTH account)
 //   GUIDE_SHEET_ID   last year's consolidated report (one tab per part) shown as a writing guide (default: the 2569 sheet)
 //   GEMINI_API_KEY   (secret) Google Gemini API key for the reporters' writing assistant (optional; paid tier: data not used for training)
 //   GEMINI_TIER      'paid' hides the free-tier notice (free tier: Google may use the text to improve its products)
@@ -75,6 +76,7 @@ export default {
       if (path === '/api/issue/to' && req.method === 'POST') return json(await issueTo(req, env));
       if (path === '/api/issue/img' && req.method === 'GET') return await issueImg(req, env);
       if (path === '/api/notify' && req.method === 'POST') return json(await notify(req, env, fy));
+      if (path === '/api/backup' && req.method === 'POST') return json(await backup(req, env));
       if (path === '/api/export' && req.method === 'GET') return await exportForm(req, env, fy);
       if (path === '/api/file' && req.method === 'POST') return json(await upload(req, env, fy));
       if (path.startsWith('/api/file/')) return await download(req, env, fy, path.slice(10));
@@ -1373,6 +1375,65 @@ async function levelsOf(env, fy, st, ind, onlyPart) {
 }
 const dueIn = (list, m) => list.some(st => hasPlan(st) && (+((st.plan || [])[m]) || 0) > 0);
 const behind = (list, m) => m >= 0 && list.some(st => hasPlan(st) && cum(st.result, m) < Math.min(cum(st.plan, m), stTarget(st)));
+
+/* ---------- monthly backup: every sheet the system uses, copied into the evidence owner's Drive ----------
+   POST /api/backup (header x-cron-key), called daily by .github/workflows/line-notify.yml: does nothing once this month's copy is complete,
+   so a missed or failed day is made up the next day. ?force=1 makes an extra copy now. Older copies are never touched.
+   CBE สำรองข้อมูล/2570-01/ : each sheet as .xlsx, the system sheet also as .json (exact cell text; a cell in .xlsx holds 32,767 characters), index.json last */
+const BACKUP_DIR = 'CBE สำรองข้อมูล';
+async function backup(req, env) {
+  const key = req.headers.get('x-cron-key') || '';
+  if (!env.CRON_KEY || key !== env.CRON_KEY) fail(401, 'unauthorized');
+  if (!env.DRIVE_OAUTH) fail(501, 'DRIVE_OAUTH not configured'); // a service account has no Drive space of its own
+  try { return await runBackup(env, new URL(req.url).searchParams.get('force') === '1'); }
+  catch (e) {
+    console.error('backup', e.stack || e);
+    try {
+      const to = (await issueLinks(env)).filter(r => r.on), msg = flex('สำรองข้อมูล CBE ไม่สำเร็จ', bubble({ tone: C.warn, tag: 'สำรองข้อมูล', eyebrow: thDay(todayIso()), title: 'สำรองข้อมูลไม่สำเร็จ', sub: 'ระบบจะลองใหม่พรุ่งนี้',
+        body: [txt('ข้อมูลในระบบยังใช้งานได้ตามปกติ ถ้าได้รับข้อความนี้ติดกันหลายวัน ให้แจ้งผู้ดูแลระบบ', { wrap: true, color: C.ink })] }));
+      for (const r of to) await linePush(env, r.user, [msg], 'backup|' + todayIso() + '|' + r.id);
+    } catch (x) { console.error('backup line', x.message); }
+    fail(502, 'backup failed' + (e.google ? ' (Google ' + e.google + ')' : '') + ', see the site log'); // no sheet ids in the job's log
+  }
+}
+async function runBackup(env, force) {
+  const d = bkk(), ym = `${d.getUTCFullYear() + 543}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  const name = force ? `${ym}-${String(d.getUTCDate()).padStart(2, '0')} ${d.toISOString().slice(11, 16).replace(':', '')}` : ym;
+  const dir = await childFolder(env, env.BACKUP_FOLDER_ID || await childFolder(env, 'root', BACKUP_DIR, BACKUP_DIR), name, name);
+  const have = {}, ls = (await (await g(env, `${DRIVE_LIST}?q=${encodeURIComponent(`'${dir}' in parents and trashed=false`)}&fields=files(name,size)&pageSize=200`, { drive: true })).json()).files || [];
+  ls.forEach(f => { have[f.name] = +f.size; });
+  if (have['index.json']) return { ok: true, done: true, folder: name };
+  const files = [];
+  const put = async (file, type, data) => {
+    if (!data.byteLength) throw new Error(file + ' is empty');
+    const b = 'cbe' + crypto.randomUUID();
+    const r = await (await g(env, 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,size', { method: 'POST', drive: true, headers: { 'content-type': 'multipart/related; boundary=' + b },
+      body: new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: file, parents: [dir], mimeType: type })}\r\n--${b}\r\nContent-Type: ${type}\r\n\r\n`, data, `\r\n--${b}--`]) })).json();
+    if (+r.size !== data.byteLength) { // cut short: bin it so the next run stores it again
+      await g(env, DRIVE + r.id, { method: 'PATCH', drive: true, json: { trashed: true } });
+      throw new Error(`${file}: stored ${r.size} of ${data.byteLength} bytes`);
+    }
+    files.push({ name: file, size: data.byteLength });
+  };
+  const once = async (file, type, read) => { if (have[file]) files.push({ name: file, size: have[file] }); else await put(file, type, await read()); };
+  const xlsx = id => async () => (await g(env, `${DRIVE}${encodeURIComponent(id)}/export?mimeType=${encodeURIComponent(XLSX_MIME)}`)).arrayBuffer();
+  await once('CBE System.json', 'application/json', async () => {
+    const tabs = (await (await g(env, `${SHEETS}${env.SYSTEM_SHEET_ID}?fields=sheets.properties(title)`)).json()).sheets.map(x => x.properties.title);
+    const vals = await getRanges(env, env.SYSTEM_SHEET_ID, tabs.map(t => `'${t.replace(/'/g, "''")}'`)), o = {};
+    tabs.forEach((t, i) => { o[t] = vals[i]; });
+    if (!(o.state || []).length || !(o.users || []).length) throw new Error('system sheet reads empty');
+    return enc.encode(JSON.stringify({ at: stamp(), tabs: o })).buffer;
+  });
+  await once('CBE System.xlsx', XLSX_MIME, xlsx(env.SYSTEM_SHEET_ID));
+  for (const f of (await system(env)).forms) {
+    if (PART_DIR[f.code]) await once(`${f.fy} ${f.code}.xlsx`, XLSX_MIME, xlsx(f.id));
+    else await once(`${f.fy || ''} ${f.code}.js`.trim(), 'text/javascript', async () => (await g(env, `${DRIVE}${encodeURIComponent(f.id)}?alt=media&supportsAllDrives=true`)).arrayBuffer());
+  }
+  const n = files.length, bytes = files.reduce((t, f) => t + f.size, 0);
+  await put('index.json', 'application/json', enc.encode(JSON.stringify({ at: stamp(), files }, null, 1)).buffer);
+  await appendRows(env, env.SYSTEM_SHEET_ID, 'log!A:D', [[stamp(), 'system', 'ระบบ', `สำรองข้อมูล ${name} แล้ว ${n} ไฟล์`]]);
+  return { ok: true, folder: name, files: n, bytes };
+}
 
 /* Jobs */
 async function notify(req, env, fy) {
