@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-23.3">
+<meta name="cbe-build" content="2026-12-23.4">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -611,6 +611,9 @@ th { font-size: 12.5px; }
 .savebar { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 4; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; box-shadow: var(--float); }
 .savebar .grow { flex: 1; min-width: 200px; font-size: 13.5px; color: var(--ink-3); display: inline-flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
 .savebar .saved { display: inline-flex; }
+#subBox { display: contents; } .savebar .sub-btn { box-shadow: inset 0 0 0 1.5px var(--ok); color: var(--ok); font-weight: 700; } .sub-btn span { display: inline-flex; align-items: baseline; gap: 6px; } .sub-btn small { font-size: 12px; font-weight: 500; color: var(--ink-3); }
+.savebar .sub-btn.ready { background: #0A8055; color: #fff; }
+.sub-dlg .ld-head > svg { color: var(--ok); }
 
 .yearbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; border-radius: var(--r-md); background: var(--warn-bg); color: var(--ink); font-size: 14px; margin-bottom: 4px; }
 .yearbar svg { color: var(--warn); flex: none; }
@@ -2381,7 +2384,7 @@ function render() {
         : MONTHS.map(function (mm, i) { return '<option value="' + i + '"' + (i === S.month ? ' selected' : '') + '>' + mm + '</option>'; }).join('')) + '</select></label>' +
     '<i class="tb-sep"></i><button class="icon-btn" data-act="theme" aria-label="สลับเป็นธีม' + (dark ? 'สว่าง' : 'มืด') + '">' + ico(dark ? 'sun' : 'moon') + '</button></div>' + userMenu() + '</header>' +
     (FY !== CUR_FY ? '<div class="yearbar" role="status">' + ico('lock', 16) + '<span><b>ปีบัญชี ' + FY + ' · ปิดรอบแล้ว</b> ดูได้อย่างเดียว ข้อมูลผลการดำเนินงานตามแบบฟอร์มเดิม</span><button class="btn sm" data-act="back-current">กลับไปปีบัญชี ' + CUR_FY + '</button></div>' : '') +
-    '<main id="view">' + body + '</main></div></div>' + mobileBar() + planDrawer() + evDrawer() + lineDialog() + pwDialog() + '<button class="is-tab" data-is="open" title="แจ้งปัญหาหรือข้อเสนอแนะ พร้อมภาพหน้าจอ">' + ico('alert', 16) + 'แจ้งปัญหา</button>';
+    '<main id="view">' + body + '</main></div></div>' + mobileBar() + planDrawer() + evDrawer() + lineDialog() + submitDialog() + pwDialog() + '<button class="is-tab" data-is="open" title="แจ้งปัญหาหรือข้อเสนอแนะ พร้อมภาพหน้าจอ">' + ico('alert', 16) + 'แจ้งปัญหา</button>';
   var pill = document.querySelector('.mb-pill'); if (pill && pill.dataset.to !== String(pill.style.getPropertyValue('--x'))) requestAnimationFrame(function () { requestAnimationFrame(function () { pill.style.setProperty('--x', pill.dataset.to); }); });
   S.mbPrev = null;
   animateDv();
@@ -2951,15 +2954,28 @@ function monthPanel(I) {
         chip(x.done ? { c: 'ok', i: 'check', t: 'รายงานแล้ว' } : early ? { c: 'mute', i: 'clock', t: 'ยังไม่ถึงกำหนด' } : { c: 'warn', i: 'edit', t: 'ต้องรายงาน' }) + '</button>'; }).join('') + '</div>'
       : '<div class="empty" style="padding:16px">' + ico(all.length ? 'check' : 'calendar') + (all.length ? 'รายงานครบทุกงานของเดือน ' + MONTHS[i] + ' แล้ว' : 'ไม่มีงานที่มีแผนในเดือน ' + MONTHS[i]) + '</div>') + '</div>';
 }
+// "Send for review": the question asked before sending, shown on งานของฉัน and as a dialog on the report page
+function submitAsk(mw, m) {
+  return '<p style="margin:0 0 8px"><b>ส่งรายงานเดือน ' + MONTHS[m] + ' ให้ กปม. ตรวจ?</b><br><span class="small muted">ระหว่างตรวจจะแก้ไขไม่ได้ จนกว่า กปม. ส่งกลับ</span></p>' +
+      (mw.todo ? '<div class="sc-miss"><b>' + ico('alert', 14) + ' ยังไม่พร้อม ' + mw.todo + ' จาก ' + mw.subs.length + ' ประเด็น</b><ul>' + TODO_KIND.filter(function (k) { return mw.groups[k[0]]; }).map(function (k) {
+          var n = {}; mw.groups[k[0]].forEach(function (x) { n[x.s.uid] = 1; }); return '<li class="' + (k[3] === 'bad' ? 'bad' : 'warn') + '">' + Object.keys(n).length + ' ประเด็น' + k[1] + '</li>'; }).join('') + '</ul>' +
+        '<button class="sc-ack' + (S.subAck ? ' on' : '') + '" data-act="submit-ack" aria-pressed="' + !!S.subAck + '">' + ico(S.subAck ? 'check' : 'square', 15) + 'ฉันตรวจรายการข้างบนแล้ว และตั้งใจส่งทั้งที่ยังไม่ครบ</button></div>' : '') +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="cancel-submit">' + (mw.todo ? 'กลับไปแก้ก่อน' : 'ยกเลิก') + '</button><button class="btn ' + (mw.todo ? 'danger' : 'primary') + '" data-act="submit" data-confirm="1"' + (mw.todo && !S.subAck ? ' disabled' : '') + '>' + ico('send', 16) + (mw.todo ? 'ส่งทั้งที่ยังไม่ครบ' : 'ยืนยันส่งตรวจ') + '</button></div>';
+}
+// Button in the save bar of the report page, so reporters can send without going back to งานของฉัน
+function submitBtn(I) {
+  var mw = myWork(I, S.month);
+  return '<button class="btn sub-btn' + (mw.todo ? '' : ' ready') + '" data-act="submit" data-dlg="1">' + ico('send', 16) + '<span>ส่งตรวจ' + (mw.todo ? '<small>ค้าง ' + mw.todo + ' ประเด็น</small>' : '') + '</span></button>';
+}
+function submitDialog() {
+  var I = S.confirmSubmit === 'dlg' && S.view === 'ind' && indBy(S.ind); if (!I || !canEdit(I)) return '';
+  return '<div class="ld-scrim" data-act="cancel-submit"></div><div class="ldlg glass sub-dlg" role="dialog" aria-modal="true" aria-labelledby="sbT"><div class="ld-head">' + ico('send', 24) + '<div><h2 id="sbT">ส่งตรวจ ' + esc(userLabel().replace('ผู้รายงาน ', '')) + '</h2><p>ส่งครั้งเดียวทั้งตัวชี้วัด ไม่ต้องส่งทีละระดับ</p></div><button class="icon-btn" data-act="cancel-submit" aria-label="ปิด">' + ico('x') + '</button></div>' + submitAsk(myWork(I, S.month), S.month) + '</div>';
+}
 function vMyWork(I, c) {
   var m = S.month, w = wfOf(I), ed = canEdit(I), mw = myWork(I, m), od = Math.floor((new Date() - deadline()) / 864e5);
   var who = U.part ? U.part + ' · ' + (I.parts.filter(function (p) { return p.key === U.part; })[0] || {}).name : I.label;
   var acts = !ed ? chip({ t: w === 'approved' ? 'อนุมัติแล้ว' : 'ส่งแล้ว รอ กปม. ตรวจ', c: 'info', i: 'lock' })
-    : S.confirmSubmit ? '<div class="submit-confirm"><p style="margin:0 0 8px"><b>ส่งรายงานเดือน ' + MONTHS[m] + ' ให้ กปม. ตรวจ?</b><br><span class="small muted">ระหว่างตรวจจะแก้ไขไม่ได้ จนกว่า กปม. ส่งกลับ</span></p>' +
-      (mw.todo ? '<div class="sc-miss"><b>' + ico('alert', 14) + ' ยังไม่พร้อม ' + mw.todo + ' จาก ' + mw.subs.length + ' ประเด็น</b><ul>' + TODO_KIND.filter(function (k) { return mw.groups[k[0]]; }).map(function (k) {
-          var n = {}; mw.groups[k[0]].forEach(function (x) { n[x.s.uid] = 1; }); return '<li class="' + (k[3] === 'bad' ? 'bad' : 'warn') + '">' + Object.keys(n).length + ' ประเด็น' + k[1] + '</li>'; }).join('') + '</ul>' +
-        '<button class="sc-ack' + (S.subAck ? ' on' : '') + '" data-act="submit-ack" aria-pressed="' + !!S.subAck + '">' + ico(S.subAck ? 'check' : 'square', 15) + 'ฉันตรวจรายการข้างบนแล้ว และตั้งใจส่งทั้งที่ยังไม่ครบ</button></div>' : '') +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="cancel-submit">' + (mw.todo ? 'กลับไปแก้ก่อน' : 'ยกเลิก') + '</button><button class="btn ' + (mw.todo ? 'danger' : 'primary') + '" data-act="submit" data-confirm="1"' + (mw.todo && !S.subAck ? ' disabled' : '') + '>' + ico('send', 16) + (mw.todo ? 'ส่งทั้งที่ยังไม่ครบ' : 'ยืนยันส่งตรวจ') + '</button></div></div>'
+    : S.confirmSubmit === true ? '<div class="submit-confirm">' + submitAsk(mw, m) + '</div>'
     : mw.next ? '<button class="btn primary" data-open="' + mw.next.s.uid + '|' + mw.next.L.level + '">ทำต่อ: ' + esc(mw.next.s.label) + ' ระดับ ' + mw.next.L.level + ico('chev', 16) + '</button><button class="btn" data-act="submit">' + ico('send', 16) + 'ส่งตรวจ</button>'
     : '<button class="btn primary" data-act="submit">' + ico('send', 16) + 'ส่งตรวจ</button>';
   var rows = TODO_KIND.filter(function (k) { return mw.groups[k[0]]; }).map(function (k) {
@@ -3333,9 +3349,9 @@ function vReport(I) {
   }
   var req = stSt.filter(function (x) { return !x.wait; }), reqDone = req.filter(function (x) { return x.done; }).length;
   var nextLabel = cur < stSt.length - 1 ? (stSt[cur + 1].g !== sx.g ? 'ต่อ: รายงานผลตามแผน GAP' : 'ขั้นถัดไป') : !last ? 'ระดับ ' + (L.level + 1) : 'ประเด็นถัดไป';
-  var savebar = '<div class="savebar glass" role="region" aria-label="สถานะการกรอก"><span class="grow">' + (ed ? '<span class="saved">' + ico('check', 15) + '<span class="saved-text">' + (S.savedAt ? 'บันทึกแล้ว ' + S.savedAt : 'บันทึกอัตโนมัติ') + '</span></span> · ' : '<span>' + ico('lock', 14) + ' ดูอย่างเดียว</span> · ') +
+  var savebar = '<div class="savebar glass" role="region" aria-label="สถานะการกรอก"><span class="grow">' + (ed ? '<span class="saved">' + ico('check', 15) + '<span class="saved-text">' + (S.savedAt ? 'บันทึกแล้ว ' + S.savedAt : 'บันทึกอัตโนมัติ') + '</span></span> · ' : '<span>' + ico('lock', 14) + (U.role === 'reporter' && U.ind === I.code && I.fy === CUR_FY && (!U.part || s.part === U.part) ? wfOf(I) === 'approved' ? ' อนุมัติแล้ว' : ' ส่งแล้ว รอ กปม. ตรวจ' : ' ดูอย่างเดียว') + '</span> · ') +
       'ระดับ ' + L.level + ' พร้อม <b class="num" id="lvReady" style="color:var(--ink)">' + reqDone + '/' + req.length + '</b> ขั้น</span>' +
-    '<button class="btn" data-act="prev-step"' + (cur === 0 && s.levels.indexOf(L) === 0 ? ' disabled' : '') + '>' + ico('undo', 16) + 'ก่อนหน้า</button><button class="btn primary" data-act="next-step">' + nextLabel + ico('chev', 16) + '</button></div>';
+    '<button class="btn" data-act="prev-step"' + (cur === 0 && s.levels.indexOf(L) === 0 ? ' disabled' : '') + '>' + ico('undo', 16) + 'ก่อนหน้า</button><button class="btn primary" data-act="next-step">' + nextLabel + ico('chev', 16) + '</button>' + (ed ? '<span id="subBox">' + submitBtn(I) + '</span>' : '') + '</div>';
   return '<div class="work"><nav class="slist glass" aria-label="ประเด็นย่อย">' + list + '</nav><div style="display:flex;flex-direction:column;gap:20px;min-width:0">' +
     '<div class="shead glass"><div class="big-code">' + esc(s.label) + '</div><div style="flex:1 1 260px;min-width:0"><h2>' + esc(s.name) + '</h2><p class="sub">' + esc(s.topicRef.name) + (U.role === 'reporter' && !ed && U.part && s.part !== U.part ? ' · <span class="warn">' + ico('lock', 13) + ' ส่วน ' + s.part + ' ดูอย่างเดียว</span>' : '') + '</p>' +
       (FY === CUR_FY ? '<button class="linkbtn" data-act="prev-year-lv">' + ico('history', 13) + ' ดูผลปี ' + CLOSED_FY + ' ของประเด็นนี้ (ระดับ ' + L.level + ')</button>' : '') + '</div>' +
@@ -3734,6 +3750,7 @@ function refreshSteps() {
   if (S.tab !== 'report' || !S.ind) return;
   var c = curLv(), st = stepState(c.L, S.month), req = st.filter(function (x) { return !x.wait; });
   st.forEach(function (x, i) { var b = document.querySelector('.stp[data-step="' + i + '"]'); if (!b) return; b.classList.toggle('done', x.done); b.querySelector('.n').innerHTML = x.done ? ico('check', 15) : x.n; b.querySelector('small').textContent = x.done ? 'เรียบร้อย' : x.wait ? 'ยังไม่ถึงกำหนด' : 'ยังไม่ครบ'; });
+  var sb = document.getElementById('subBox'); if (sb && indBy(S.ind)) sb.innerHTML = submitBtn(indBy(S.ind));
   var r = document.getElementById('lvReady'); if (r) r.textContent = req.filter(function (x) { return x.done; }).length + '/' + req.length;
 }
 
@@ -4337,7 +4354,7 @@ document.addEventListener('click', function (e) {
   if (d.act === 'cancel-submit') { S.confirmSubmit = false; S.subAck = false; return render(); }
   if (d.act === 'submit-ack') { S.subAck = !S.subAck; return render(); }
   if (d.act === 'submit') {
-    if (!d.confirm) { S.confirmSubmit = true; S.subAck = false; return render(); }
+    if (!d.confirm) { S.confirmSubmit = d.dlg ? 'dlg' : true; S.subAck = false; return render(); }
     if (myWork(indBy(S.ind), S.month).todo && !S.subAck) return render();
     S.confirmSubmit = false; S.subAck = false;
     var I2 = indBy(S.ind), n = myWork(I2, S.month).todo;
@@ -4519,6 +4536,7 @@ document.addEventListener('change', function (e) {
 });
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && S.pwDlg) { S.pwDlg = false; render(); return; }
+  if (e.key === 'Escape' && S.confirmSubmit === 'dlg') { S.confirmSubmit = false; S.subAck = false; render(); return; }
   if (e.key === 'Escape' && S.lineDlg) { lineAct('line-close'); return; }
   if (e.key === 'Escape' && S.ev && document.querySelector('.ev-drawer')) { S.ev = null; render(); return; }
   if (e.key === 'Escape' && S.sheet) { S.sheet = null; render(); return; }
