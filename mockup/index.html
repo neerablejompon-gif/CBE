@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-22.6">
+<meta name="cbe-build" content="2026-12-23.1">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -1424,6 +1424,32 @@ td, th, .trow, .pl td, .doc, .lib-head { border-color: var(--hair-in) !important
 ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 ::-webkit-scrollbar-corner { background: transparent; }
 .side ::-webkit-scrollbar-thumb, .side::-webkit-scrollbar-thumb { background-color: rgba(255,255,255,.22); }
+/* ===== report a problem: side tab, snipping overlay, dialog, กปม. list ===== */
+.is-tab { position: fixed; z-index: 32; right: 0; top: 58%; display: flex; align-items: center; gap: 7px; writing-mode: vertical-rl; padding: 13px 7px; border: 0; border-radius: 12px 0 0 12px; background: #1F5BFF; color: #fff; font-size: 12.5px; font-weight: 600; line-height: 1.2; cursor: pointer; box-shadow: 0 8px 22px -8px rgba(20,60,200,.6); }
+.is-tab:hover { background: #1749D6; padding-right: 11px; } .is-tab:focus-visible, .is-bar button:focus-visible { outline: 3px solid #9CC4FF; outline-offset: 2px; }
+.is-tab[disabled] { cursor: progress; opacity: .8; }
+.is-snip { position: fixed; inset: 0; z-index: 90; background: #0A1330 center / 100% 100% no-repeat; cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
+.is-snip::before { content: ""; position: absolute; inset: 0; background: rgba(5,12,40,.5); } .is-snip.has::before { display: none; }
+.is-sel { position: absolute; display: none; border: 2px solid #fff; border-radius: 4px; box-shadow: 0 0 0 9999px rgba(5,12,40,.55), 0 0 0 1px #1F5BFF inset; pointer-events: none; } .is-snip.has .is-sel { display: block; }
+.is-bar { position: absolute; left: 50%; top: calc(18px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 24px); padding: 9px 9px 9px 16px; border-radius: 16px; background: #0E1A3A; color: #fff; font-size: 14px; box-shadow: 0 14px 40px rgba(0,0,0,.4); cursor: default; }
+.is-snip.drag .is-bar { opacity: 0; pointer-events: none; }
+.is-bar button { min-height: 38px; padding: 0 14px; border: 1px solid rgba(255,255,255,.28); border-radius: 10px; background: transparent; color: #fff; font-size: 13.5px; cursor: pointer; } .is-bar button:hover { background: rgba(255,255,255,.12); }
+.is-bar button.go { background: #1F5BFF; border-color: #1F5BFF; font-weight: 600; }
+.is-dlg { z-index: 91; width: min(520px, calc(100vw - 32px)); } .is-dlg .ld-head > svg { color: var(--primary); } .is-scrim { z-index: 90; }
+.is-types { display: flex; gap: 8px; flex-wrap: wrap; border: 0; padding: 0; margin: 0; min-width: 0; }
+.is-types label { cursor: pointer; } .is-types input { position: absolute; opacity: 0; } .is-types span { display: inline-block; padding: 7px 14px; border: 1px solid var(--hair); border-radius: 99px; font-size: 13.5px; background: var(--field); }
+.is-types input:checked + span { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); font-weight: 600; } .is-types input:focus-visible + span { box-shadow: 0 0 0 4px var(--primary-soft); }
+.is-shot { border: 1px solid var(--hair-in); border-radius: 14px; background: var(--field); padding: 10px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.is-shot img { display: block; max-width: 100%; max-height: 210px; border-radius: 8px; border: 1px solid var(--hair-in); }
+.is-shot > div { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; } .is-shot p { margin: 0; text-align: center; }
+.is-err { margin: 0; color: var(--bad); font-size: 13.5px; } .is-err:empty { display: none; }
+.is-dlg .ld-acts { display: flex; gap: 8px; justify-content: flex-end; }
+.is-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 14px 0; border-top: 1px solid var(--hair-in); } .is-row:first-child { border-top: 0; }
+.is-row .im { display: grid; place-items: center; width: 150px; height: 92px; border: 1px solid var(--hair-in); border-radius: 10px; background: var(--field); overflow: hidden; color: var(--ink-3); font-size: 12px; } .is-row .im img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.is-row p { margin: 4px 0; white-space: pre-line; overflow-wrap: anywhere; } .is-row .hd { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .is-row.done p { color: var(--ink-3); }
+.is-to { display: flex; flex-wrap: wrap; gap: 8px 18px; } .is-to label { display: inline-flex; gap: 8px; align-items: center; min-height: 32px; cursor: pointer; }
+@media (max-width: 760px) { .is-tab { display: none; } .is-row { grid-template-columns: minmax(0, 1fr); } .is-row .im { width: 100%; height: 150px; } }
+@media print { .is-tab { display: none; } }
 /* ===== sign-in: Christmas decoration (15–31 ธ.ค. every year, see xmasOn) ===== */
 .signin.xm { overflow: hidden; overflow: clip; padding-top: 76px; }
 @media (max-height: 760px) { .signin.xm { padding-top: 60px; padding-bottom: 16px; } }
@@ -2039,6 +2065,7 @@ function confirmed(I) { var r = runFor(I).res; return r.findings.filter(function
 var S = { mini: !!store('mini'), view: 'home', ind: null, tab: 'dash', sub: 0, level: 0, month: curMonth(), filter: 'all', q: '', yr: 2568, returning: false, theme: store('theme') };
 INDS.patched = true;
 // deep link from the LINE rich menu: ?tab=dash|report|score|plan|gap|evidence (kept through sign-in, then removed from the URL)
+var DEEP_GO = /[?&]go=issues\b/.test(location.search);
 var DEEP = (function () { try { var t = new URLSearchParams(location.search).get('tab'); return /^(dash|report|score|plan|gap|evidence|history)$/.test(t || '') ? t : null; } catch (e) { return null; } })();
 var U = store('user');
 if (U && U.ind && !indBy(U.ind)) U = null; // indicator codes changed between mockup versions
@@ -2082,7 +2109,7 @@ function sidebar() {
     h += '<div class="nav-label">ตัวชี้วัด</div>' + INDS.map(function (I) {
       return nav('data-ind="' + I.code + '" title="' + esc(I.name) + '"', esc(I.label), '<span class="no">' + I.no + '</span>', S.view === 'ind' && S.ind === I.code, '<span class="sc">' + fmt(indCalc(I, S.month).score) + '</span>');
     }).join('');
-    if (isAudit()) h += '<div class="nav-label">ระบบ</div>' + nav('data-go="config"', 'Config การกรอกแผน', ico('sliders', 19), S.view === 'config') + nav('data-go="users"', 'ผู้ใช้และสิทธิ์', ico('users', 19), S.view === 'users') + nav('data-go="log"', 'Audit trail', ico('log', 19), S.view === 'log');
+    if (isAudit()) h += '<div class="nav-label">ระบบ</div>' + nav('data-go="config"', 'Config การกรอกแผน', ico('sliders', 19), S.view === 'config') + nav('data-go="issues"', 'แจ้งปัญหา', ico('inbox', 19), S.view === 'issues') + nav('data-go="users"', 'ผู้ใช้และสิทธิ์', ico('users', 19), S.view === 'users') + nav('data-go="log"', 'Audit trail', ico('log', 19), S.view === 'log');
   } else {
     var I = indBy(U.ind);
     var todo = myWork(I, S.month).todo;
@@ -2098,7 +2125,7 @@ function userMenu() {
   var av = isAudit() ? 'กป' : isExec() ? 'ผบ' : (U.part || indBy(U.ind).label).slice(0, 3);
   return '<div class="umenu glass"><button class="ubtn" data-act="umenu" aria-haspopup="menu" aria-expanded="false" aria-controls="udrop"><span class="av">' + esc(av) + '</span><span class="u-txt"><b>' + esc(userLabel()) + '</b><small>' + esc(userName()) + '</small></span>' + ico('chev', 16) + '</button>' +
     '<div class="udrop glass" id="udrop" role="menu" aria-label="บัญชีผู้ใช้">' + whoCard('u-head') +
-      roleItems('u-item') + lineItem('u-item') + pwItem('u-item') + '<button class="u-item danger" role="menuitem" data-act="logout">' + ico('logout', 17) + 'ออกจากระบบ</button></div></div>';
+      roleItems('u-item') + lineItem('u-item') + issueItem('u-item') + pwItem('u-item') + '<button class="u-item danger" role="menuitem" data-act="logout">' + ico('logout', 17) + 'ออกจากระบบ</button></div></div>';
 }
 // Mobile bottom bar (≤760px): 4 main items + "more" sheet; glass pill slides to the tapped item
 function mbItems() {
@@ -2126,8 +2153,8 @@ function mobileSheet() {
   if (S.sheet === 'inds') b = '<h3>ตัวชี้วัด</h3>' + INDS.map(function (I) { return row('data-ind="' + I.code + '"', '<span class="ms-no num">' + I.no + '</span>', esc(I.name), '<span class="num muted">' + fmt(indCalc(I, S.month).score) + '</span>'); }).join('');
   else {
     if (U.role === 'reporter') b += '<h3>เมนูอื่น</h3>' + row('data-tab="gap"', ico('trend', 19), 'แผนปรับปรุง GAP') + row('data-tab="evidence"', ico('folder', 19), 'ทะเบียนหลักฐาน') + row('data-tab="history"', ico('history', 19), 'ผลการดำเนินงานที่ผ่านมา');
-    else if (isAudit()) b += '<h3>ระบบ</h3>' + row('data-go="config"', ico('sliders', 19), 'Config การกรอกแผน') + row('data-go="users"', ico('users', 19), 'ผู้ใช้และสิทธิ์') + row('data-go="log"', ico('log', 19), 'Audit trail');
-    b += '<h3>บัญชี</h3>' + whoCard('ms-who') + roleItems('ms-row') + lineItem('ms-row') + pwItem('ms-row') + row('data-act="logout"', ico('logout', 19), 'ออกจากระบบ').replace('class="ms-row"', 'class="ms-row danger"');
+    else if (isAudit()) b += '<h3>ระบบ</h3>' + row('data-go="config"', ico('sliders', 19), 'Config การกรอกแผน') + row('data-go="issues"', ico('inbox', 19), 'รายการแจ้งปัญหา') + row('data-go="users"', ico('users', 19), 'ผู้ใช้และสิทธิ์') + row('data-go="log"', ico('log', 19), 'Audit trail');
+    b += '<h3>บัญชี</h3>' + whoCard('ms-who') + roleItems('ms-row') + lineItem('ms-row') + issueItem('ms-row') + pwItem('ms-row') + row('data-act="logout"', ico('logout', 19), 'ออกจากระบบ').replace('class="ms-row"', 'class="ms-row danger"');
   }
   if (S.sheet === 'more') b += '<p class="ms-help">' + ico('info', 15) + 'หากมีข้อสงสัยให้ติดต่อ กองประเมินผล 343</p>';
   return '<div class="ms-scrim" data-act="mb-close"></div><div class="msheet" role="dialog" aria-modal="true" aria-label="' + (S.sheet === 'inds' ? 'ตัวชี้วัด' : 'เมนูเพิ่มเติม') + '"><div class="ms-grab"></div>' + b + '</div>';
@@ -2309,12 +2336,13 @@ function render() {
   if (!U) { $('#root').innerHTML = vLogin(); return; }
   if (U.role === 'reporter') { S.view = 'ind'; S.ind = U.ind; }
   if (DEEP) { if (U.role === 'reporter') S.tab = DEEP; DEEP = null; try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+  if (DEEP_GO) { if (isAudit()) S.view = 'issues'; DEEP_GO = false; try { history.replaceState(null, '', location.pathname); } catch (e) {} }
   var I = S.ind && indBy(S.ind);
   var body, crumb, badge, eye = 'Core Business Enablers';
   if (S.view === 'ind' && !canSee(S.ind)) { body = v403(); crumb = 'ไม่มีสิทธิ์'; badge = ico('lock', 18); }
   else if (S.view === 'ind') { body = vInd(I); crumb = esc(I.name); badge = I.no; eye += ' · ตัวชี้วัด ' + I.no + ' ' + esc(I.code); }
-  else if (S.view === 'config' && !isAudit()) { body = v403(); crumb = 'ไม่มีสิทธิ์'; badge = ico('lock', 18); }
-  else { body = { home: vOrg, review: vReview, users: vUsers, log: vLog, config: vConfig }[S.view](); crumb = { home: 'ภาพรวมองค์กร', review: 'พื้นที่ผู้ตรวจสอบ', users: 'ผู้ใช้และสิทธิ์', log: 'Audit trail', config: 'Config การกรอกแผน' }[S.view]; badge = ico({ home: 'grid', review: 'shield', users: 'users', log: 'history', config: 'sliders' }[S.view], 18); }
+  else if ((S.view === 'config' || S.view === 'issues') && !isAudit()) { body = v403(); crumb = 'ไม่มีสิทธิ์'; badge = ico('lock', 18); }
+  else { body = { home: vOrg, review: vReview, users: vUsers, log: vLog, config: vConfig, issues: vIssues }[S.view](); crumb = { home: 'ภาพรวมองค์กร', review: 'พื้นที่ผู้ตรวจสอบ', users: 'ผู้ใช้และสิทธิ์', log: 'Audit trail', config: 'Config การกรอกแผน', issues: 'แจ้งปัญหา' }[S.view]; badge = ico({ home: 'grid', review: 'shield', users: 'users', log: 'history', config: 'sliders', issues: 'inbox' }[S.view], 18); }
   $('#root').innerHTML = '<div class="app' + (S.mini ? ' mini' : '') + '"><aside class="side" aria-label="เมนูหลัก">' + (LITE.matches ? '' : sidebar()) + '</aside><div class="scrim" data-act="close-nav"></div>' +
     '<div class="main"><header class="top"><button class="icon-btn menu-btn" data-act="open-nav" aria-label="เปิดเมนู">' + ico('menu') + '</button><div class="tb-title glass"><span class="tb-badge num">' + badge + '</span><div class="tb-txt"><span class="tb-eye">' + eye + '</span><p class="tb-h">' + crumb + '</p></div></div><div class="spacer"></div><div class="tb-ctrl glass">' +
     (U.role === 'reporter' ? '<span class="saved" id="saved" role="status">' + ico('check', 15) + '<span>' + (S.savedAt ? 'บันทึกแล้ว ' + S.savedAt : 'บันทึกอัตโนมัติ') + '</span></span><i class="tb-sep"></i>' : '') +
@@ -2325,7 +2353,7 @@ function render() {
         : MONTHS.map(function (mm, i) { return '<option value="' + i + '"' + (i === S.month ? ' selected' : '') + '>' + mm + '</option>'; }).join('')) + '</select></label>' +
     '<i class="tb-sep"></i><button class="icon-btn" data-act="theme" aria-label="สลับเป็นธีม' + (dark ? 'สว่าง' : 'มืด') + '">' + ico(dark ? 'sun' : 'moon') + '</button></div>' + userMenu() + '</header>' +
     (FY !== CUR_FY ? '<div class="yearbar" role="status">' + ico('lock', 16) + '<span><b>ปีบัญชี ' + FY + ' · ปิดรอบแล้ว</b> ดูได้อย่างเดียว ข้อมูลผลการดำเนินงานตามแบบฟอร์มเดิม</span><button class="btn sm" data-act="back-current">กลับไปปีบัญชี ' + CUR_FY + '</button></div>' : '') +
-    '<main id="view">' + body + '</main></div></div>' + mobileBar() + planDrawer() + evDrawer() + lineDialog() + pwDialog();
+    '<main id="view">' + body + '</main></div></div>' + mobileBar() + planDrawer() + evDrawer() + lineDialog() + pwDialog() + '<button class="is-tab" data-is="open" title="แจ้งปัญหาหรือข้อเสนอแนะ พร้อมภาพหน้าจอ">' + ico('alert', 16) + 'แจ้งปัญหา</button>';
   var pill = document.querySelector('.mb-pill'); if (pill && pill.dataset.to !== String(pill.style.getPropertyValue('--x'))) requestAnimationFrame(function () { requestAnimationFrame(function () { pill.style.setProperty('--x', pill.dataset.to); }); });
   S.mbPrev = null;
   animateDv();
@@ -3877,6 +3905,165 @@ function vHistory(I, c) {
 
 /* ================= events ================= */
 var tt;
+/* ================= report a problem / suggestion =================
+   Tap the side tab → the visible page is drawn to a picture in the browser (no screen-share prompt, works on phones) →
+   drag over the part with the problem → describe → POST /api/issue → LINE of the people กปม. ticked. */
+function issueItem(cls) { return '<button class="' + cls + '" role="menuitem" data-is="open">' + ico('alert', cls === 'ms-row' ? 19 : 17) + '<span>แจ้งปัญหา / ข้อเสนอแนะ</span></button>'; }
+var IS = null, IS_TYPES = ['แจ้งปัญหา', 'ข้อเสนอแนะ', 'สอบถามการใช้งาน'], isFonts = null;
+function isData(url) { return fetch(url).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) { return new Promise(function (ok, no) { var f = new FileReader(); f.onload = function () { ok(f.result); }; f.onerror = no; f.readAsDataURL(b); }); }); }
+// An SVG picture cannot load web fonts: put the Thai and Latin files inside its style sheet
+function isFontCss() {
+  var l = document.querySelector('link[href*="fonts.googleapis.com/css"]'); if (!l) return Promise.resolve('');
+  return isFonts || (isFonts = fetch(l.href).then(function (r) { return r.text(); }).then(function (css) {
+    var bl = (css.match(/@font-face\s*\{[^}]*\}/g) || []).filter(function (b) { return !/unicode-range/.test(b) || /U\+0E01|U\+0000-00FF/i.test(b); }), urls = {};
+    bl.forEach(function (b) { var m = /url\(([^)]+)\)/.exec(b); if (m) urls[m[1]] = 1; });
+    return Promise.all(Object.keys(urls).map(function (u) { return isData(u).then(function (d) { urls[u] = d; }); })).then(function () {
+      return bl.map(function (b) { return b.replace(/url\(([^)]+)\)/, function (a, u) { return 'url(' + urls[u] + ')'; }); }).join('\n'); });
+  }).catch(function () { isFonts = null; return ''; }));
+}
+function isShoot() {
+  var w = document.documentElement.clientWidth, h = window.innerHeight, src = document.body, sy = window.scrollY, sx = window.scrollX, dark = applyTheme();
+  var cp = src.cloneNode(true), a = src.querySelectorAll('*'), b = cp.querySelectorAll('*'), jobs = [], kill = [];
+  for (var i = 0; i < a.length; i++) {
+    var e = a[i], c = b[i], t = e.tagName;
+    if (t === 'SCRIPT' || t === 'IFRAME' || e.id === 'toast' || e.classList.contains('is-tab')) { kill.push(c); continue; }
+    if (t === 'TEXTAREA') c.textContent = e.value;
+    else if (t === 'INPUT') { if (e.type === 'password') c.setAttribute('value', ''); else if (e.type === 'checkbox' || e.type === 'radio') { if (e.checked) c.setAttribute('checked', ''); else c.removeAttribute('checked'); } else if (e.type !== 'file') c.setAttribute('value', e.value); }
+    else if (t === 'OPTION') { if (e.selected) c.setAttribute('selected', ''); else c.removeAttribute('selected'); }
+    else if (t === 'IMG') (function (e, c) { var r = e.getBoundingClientRect(); if (r.bottom < 0 || r.top > h || !r.width) return; jobs.push(isData(e.currentSrc || e.src).then(function (d) { c.setAttribute('src', d); }, function () { c.removeAttribute('src'); })); })(e, c);
+    if ((e.scrollTop || e.scrollLeft) && t !== 'TEXTAREA' && t !== 'INPUT') [].forEach.call(c.children, function (k) { k.style.transform = 'translate(' + -e.scrollLeft + 'px,' + -e.scrollTop + 'px)'; });
+  }
+  kill.forEach(function (c) { c.remove(); });
+  cp.style.cssText += ';position:relative;margin:' + -sy + 'px 0 0 ' + -sx + 'px;width:' + w + 'px;min-height:' + (h + sy) + 'px;isolation:isolate';
+  var css = [].map.call(document.querySelectorAll('style'), function (s) { return s.textContent; }).join('\n');
+  var slow = new Promise(function (ok) { setTimeout(function () { ok(''); }, 5000); });
+  return Promise.race([Promise.all([isFontCss()].concat(jobs)).then(function (r) { return r[0]; }), slow]).then(function (fonts) {
+    var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), fo = document.createElementNS(NS, 'foreignObject'), st = document.createElement('style'), box = document.createElement('div');
+    svg.setAttribute('width', w); svg.setAttribute('height', h); svg.setAttribute('data-theme', dark ? 'dark' : 'light'); if (document.documentElement.className) svg.setAttribute('class', document.documentElement.className);
+    fo.setAttribute('width', '100%'); fo.setAttribute('height', '100%');
+    st.textContent = fonts + '\n' + css + '\n*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important;content-visibility:visible!important;scrollbar-width:none!important}';
+    box.style.cssText = 'width:' + w + 'px;height:' + h + 'px;overflow:hidden;position:relative'; box.appendChild(cp); fo.appendChild(st); fo.appendChild(box); svg.appendChild(fo);
+    var xml = new XMLSerializer().serializeToString(svg).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+    return isImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml));
+  }).then(function (im) { return new Promise(function (ok) { setTimeout(function () { ok(im); }, 60); }); }).then(function (im) { // Safari decodes the inner pictures and fonts a moment after load
+    var k = Math.min(2, Math.max(1, window.devicePixelRatio || 1), 2600 / w), cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+    var g = cv.getContext('2d'); g.fillStyle = getComputedStyle(document.body).backgroundColor || '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height);
+    cv.toDataURL('image/jpeg', .5); // throws here if the browser refuses, so the caller falls back to attaching a picture
+    return cv;
+  });
+}
+function isImage(url) { return new Promise(function (ok, no) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { no(new Error('image')); }; im.src = url; }); }
+function isJpeg(cv, x, y, w, h) { // cut + shrink to at most 1600 px, light enough for LINE
+  var k = Math.min(1, 1600 / Math.max(w, h)), o = document.createElement('canvas'); o.width = Math.max(1, Math.round(w * k)); o.height = Math.max(1, Math.round(h * k));
+  var g = o.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height); g.drawImage(cv, x, y, w, h, 0, 0, o.width, o.height);
+  return { url: o.toDataURL('image/jpeg', .86), w: o.width, h: o.height };
+}
+function isPage() {
+  var t = document.querySelector('.tb-title .tb-txt p'), tab = S.view === 'ind' ? (REP_TABS.concat([['history', 'ผลการดำเนินงานที่ผ่านมา'], ['dash', 'ภาพรวมตัวชี้วัด']]).filter(function (x) { return x[0] === S.tab; })[0] || [])[1] : '';
+  return [t ? t.textContent.trim() : '', tab].filter(Boolean).join(' › ');
+}
+function isDevice() {
+  var a = navigator.userAgent, os = /iPhone|iPad/.test(a) ? 'iOS' : /Android/.test(a) ? 'Android' : /Windows/.test(a) ? 'Windows' : /Mac/.test(a) ? 'macOS' : 'อื่น ๆ';
+  var br = /Line\//.test(a) ? 'LINE' : /Edg/.test(a) ? 'Edge' : /SamsungBrowser/.test(a) ? 'Samsung Internet' : /Firefox|FxiOS/.test(a) ? 'Firefox' : /Chrome|CriOS/.test(a) ? 'Chrome' : /Safari/.test(a) ? 'Safari' : 'เบราว์เซอร์อื่น';
+  return br + ' / ' + os + ' ' + window.innerWidth + '×' + window.innerHeight;
+}
+function isRoot() { var r = document.getElementById('isRoot'); if (!r) { r = document.createElement('div'); r.id = 'isRoot'; document.body.appendChild(r); } return r; }
+function isOpen() {
+  if (IS) return; IS = { type: IS_TYPES[0], text: '', shot: null, page: isPage() };
+  closeUmenu(); if (S.sheet) { S.sheet = null; render(); }
+  var b = document.querySelector('.is-tab'); if (b) b.disabled = true;
+  if (LITE.matches || !b) toast('กำลังแคปหน้าจอ…', 'clock');
+  isShoot().then(function (cv) { IS.cv = cv; isSnip(); }, function (e) { if (window.console) console.warn('screenshot', e); IS.noCap = true; isDlg(); }).then(function () { var b = document.querySelector('.is-tab'); if (b) b.disabled = false; });
+}
+function isClose() { IS = null; isRoot().innerHTML = ''; var b = document.querySelector('.is-tab'); if (b) { b.disabled = false; b.focus(); } }
+function isSnip() {
+  var r = isRoot(), touch = matchMedia('(pointer: coarse)').matches;
+  r.innerHTML = '<div class="is-snip" role="dialog" aria-modal="true" aria-label="เลือกส่วนที่มีปัญหา"><div class="is-sel"></div><div class="is-bar"><span id="isHint">' + (touch ? 'ลากนิ้ว' : 'ลากเมาส์') + 'คลุมส่วนที่มีปัญหา</span><button class="go" data-is="use" hidden>ใช้ส่วนนี้</button><button data-is="full">ใช้ทั้งหน้าจอ</button><button data-is="none">ไม่แนบภาพ</button><button data-is="close" aria-label="ยกเลิก">' + ico('x', 16) + '</button></div></div>';
+  var el = r.firstChild, box = el.firstChild, p0 = null; el.style.backgroundImage = 'url(' + IS.cv.toDataURL('image/jpeg', .9) + ')'; IS.sel = null;
+  el.addEventListener('pointerdown', function (e) { if (e.target.closest('.is-bar')) return; e.preventDefault(); p0 = [e.clientX, e.clientY]; el.classList.add('drag'); try { el.setPointerCapture(e.pointerId); } catch (x) {} });
+  el.addEventListener('pointermove', function (e) {
+    if (!p0) return; var W = el.clientWidth, H = el.clientHeight, x = Math.max(0, Math.min(W, e.clientX)), y = Math.max(0, Math.min(H, e.clientY));
+    IS.sel = { x: Math.min(x, p0[0]), y: Math.min(y, p0[1]), w: Math.abs(x - p0[0]), h: Math.abs(y - p0[1]), W: W, H: H };
+    el.classList.add('has'); box.style.cssText = 'left:' + IS.sel.x + 'px;top:' + IS.sel.y + 'px;width:' + IS.sel.w + 'px;height:' + IS.sel.h + 'px';
+  });
+  var up = function () { if (!p0) return; p0 = null; el.classList.remove('drag'); var ok = IS.sel && IS.sel.w > 24 && IS.sel.h > 16; if (!ok) { IS.sel = null; el.classList.remove('has'); } r.querySelector('[data-is=use]').hidden = !ok; r.querySelector('#isHint').textContent = ok ? 'ลากใหม่ได้ถ้ายังไม่ตรง' : 'ลากคลุมส่วนที่มีปัญหา'; };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  r.querySelector('[data-is=full]').focus();
+}
+function isKeep() { var t = document.getElementById('isText'), c = document.querySelector('#isRoot input[name=isType]:checked'); if (t) IS.text = t.value; if (c) IS.type = c.value; }
+function isDlg() {
+  isRoot().innerHTML = '<div class="ld-scrim is-scrim"></div><form class="ldlg glass is-dlg" id="isForm" role="dialog" aria-modal="true" aria-labelledby="isT" novalidate><div class="ld-head">' + ico('alert', 24) +
+    '<div><h2 id="isT">แจ้งปัญหา / ข้อเสนอแนะ</h2><p>ส่งถึงผู้ดูแลระบบทาง LINE · ' + esc(IS.page) + '</p></div><button type="button" class="icon-btn" data-is="close" aria-label="ปิด">' + ico('x') + '</button></div>' +
+    '<fieldset class="is-types"><legend class="sr">ประเภท</legend>' + IS_TYPES.map(function (t) { return '<label><input type="radio" name="isType" value="' + t + '"' + (t === IS.type ? ' checked' : '') + '><span>' + t + '</span></label>'; }).join('') + '</fieldset>' +
+    '<div><label class="label" for="isText">รายละเอียด</label><textarea id="isText" rows="4" maxlength="1500" placeholder="เช่น กดบันทึกแล้วผลไม่ขึ้นในเดือน ต.ค.">' + esc(IS.text) + '</textarea></div>' +
+    '<div class="is-shot">' + (IS.shot ? '<img src="' + IS.shot.url + '" alt="ภาพที่จะแนบ"><div>' + (IS.cv ? '<button type="button" class="btn sm" data-is="snip">เลือกส่วนใหม่</button>' : '') + '<button type="button" class="btn sm" data-is="file">เปลี่ยนภาพ</button><button type="button" class="btn sm danger" data-is="drop">ลบภาพ</button></div>'
+      : '<p class="small muted">' + (IS.noCap ? 'เบราว์เซอร์นี้แคปหน้าจออัตโนมัติไม่ได้ แคปเองแล้วเลือกภาพ หรือวาง (Ctrl+V) ได้ที่นี่' : 'ยังไม่มีภาพ เลือกภาพ หรือวาง (Ctrl+V) ได้') + '</p><div>' + (IS.cv ? '<button type="button" class="btn sm" data-is="snip">เลือกจากหน้าจอ</button>' : '') + '<button type="button" class="btn sm" data-is="file">' + ico('clip', 15) + 'เลือกภาพ</button></div>') +
+    '<input type="file" id="isFile" accept="image/*" hidden></div>' + (IS.shot ? '<p class="small muted" style="margin:0">' + ico('info', 13) + ' ผู้ดูแลระบบจะเห็นข้อมูลทุกอย่างในภาพ</p>' : '') +
+    '<p class="is-err" id="isErr" role="alert"></p><div class="ld-acts"><button type="button" class="btn sm" data-is="close">ยกเลิก</button><button type="submit" class="btn sm primary">' + ico('send', 15) + '<span>ส่งเรื่อง</span></button></div></form>';
+  document.getElementById('isText').focus();
+}
+function isPick(f) {
+  if (!f || !/^image\//.test(f.type)) return toast('เลือกได้เฉพาะไฟล์ภาพ', 'alert');
+  isKeep(); var u = URL.createObjectURL(f);
+  isImage(u).then(function (im) { URL.revokeObjectURL(u); if (!IS) return; IS.shot = isJpeg(im, 0, 0, im.naturalWidth, im.naturalHeight); isDlg(); }, function () { URL.revokeObjectURL(u); toast('เปิดภาพนี้ไม่ได้ ลองไฟล์ JPG หรือ PNG', 'alert'); });
+}
+function isSend() {
+  isKeep(); var er = document.getElementById('isErr'), btn = document.querySelector('#isForm [type=submit]'), at = IS;
+  if (!IS.text.trim()) { er.textContent = 'กรุณาพิมพ์รายละเอียดสั้น ๆ'; return document.getElementById('isText').focus(); }
+  if (!API) { isClose(); return toast('Mockup: ระบบจริงจะส่งเข้า LINE ผู้ดูแลระบบ', 'send'); }
+  btn.disabled = true; btn.lastChild.textContent = 'กำลังส่ง…'; er.textContent = '';
+  fetch('/api/issue', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: IS.type, text: IS.text.trim(), page: IS.page, dev: isDevice(), img: IS.shot ? IS.shot.url.split(',')[1] : '', w: IS.shot ? IS.shot.w : 0, h: IS.shot ? IS.shot.h : 0 }) })
+    .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw j; return j; }); })
+    .then(function (j) { if (IS === at) isClose(); toast((j.sent ? 'ส่งถึงผู้ดูแลระบบแล้ว' : 'บันทึกเรื่องแล้ว') + ' เลขที่ ' + j.id + (at.shot && !j.img ? ' (แนบภาพไม่สำเร็จ)' : ''), 'check'); })
+    .catch(function (j) { if (IS !== at || !btn.isConnected) return; btn.disabled = false; btn.lastChild.textContent = 'ส่งเรื่อง'; er.textContent = (j && j.error) || 'ส่งไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่ ข้อความยังอยู่'; });
+}
+document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-go=issues]')) S.iss = null; }, true); // always a fresh list
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-is]'); if (!b) return; var a = b.dataset.is;
+  if (a === 'open') return isOpen();
+  if (a === 'done') return isDone(b.dataset.id, b.dataset.v === '1', b);
+  if (a === 'saveto') return isSaveTo(b);
+  if (a === 'reload') { S.iss = null; return render(); }
+  if (!IS) return;
+  if (a === 'close') return isClose();
+  if (a === 'file') return document.getElementById('isFile').click();
+  if (a === 'snip') { isKeep(); return isSnip(); }
+  if (a === 'drop') { isKeep(); IS.shot = null; return isDlg(); }
+  if (a === 'none') { IS.shot = null; return isDlg(); }
+  var cv = IS.cv, s = IS.sel;
+  if (a === 'full') IS.shot = isJpeg(cv, 0, 0, cv.width, cv.height);
+  else if (a === 'use' && s) { var kx = cv.width / s.W, ky = cv.height / s.H; IS.shot = isJpeg(cv, s.x * kx, s.y * ky, s.w * kx, s.h * ky); }
+  isDlg();
+});
+document.addEventListener('change', function (e) { if (e.target.id === 'isFile' && IS) isPick(e.target.files[0]); });
+document.addEventListener('input', function (e) { var er = e.target.id === 'isText' && document.getElementById('isErr'); if (er) er.textContent = ''; });
+document.addEventListener('paste', function (e) { if (!IS || !document.getElementById('isForm')) return; var f = [].filter.call((e.clipboardData || {}).files || [], function (x) { return /^image\//.test(x.type); })[0]; if (f) { e.preventDefault(); isPick(f); } });
+document.addEventListener('submit', function (e) { if (e.target.id === 'isForm') { e.preventDefault(); e.stopImmediatePropagation(); isSend(); } }, true);
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && IS) { e.stopImmediatePropagation(); isClose(); } }, true);
+/* กปม.: every report, mark as done, choose who gets them on LINE */
+function isApi(path, body) { return fetch('/api/issue/' + path, { method: body ? 'POST' : 'GET', credentials: 'same-origin', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw j; return j; }); }); }
+function vIssues() {
+  var d = S.iss, body;
+  if (!d) { S.iss = d = { busy: true }; if (API) isApi('list').then(function (j) { S.iss = j; }, function (j) { S.iss = { error: (j && j.error) || 'โหลดไม่สำเร็จ' }; }).then(function () { if (S.view === 'issues') render(); }); else S.iss = d = { rows: [], links: [], line: false }; }
+  if (d.busy) body = '<div class="panel glass"><p class="muted" role="status">กำลังโหลด…</p></div>';
+  else if (d.error) body = '<div class="panel glass"><p class="bad" role="alert">' + esc(d.error) + '</p><button class="btn sm" data-is="reload">ลองใหม่</button></div>';
+  else {
+    var left = d.rows.filter(function (r) { return !r.done; }).length;
+    body = '<div class="panel glass"><div class="panel-head"><div><h2>เรื่องที่แจ้งเข้ามา</h2><p class="sub">' + (d.rows.length ? 'รอดำเนินการ ' + left + ' จาก ' + d.rows.length + ' เรื่องล่าสุด' : '') + '</p></div><button class="btn sm" data-is="reload">รีเฟรช</button></div>' +
+      (d.rows.length ? d.rows.map(function (r) { return '<div class="is-row' + (r.done ? ' done' : '') + '">' + (r.img ? '<a class="im" href="' + esc(r.img) + '" target="_blank" rel="noopener" aria-label="เปิดภาพ ' + esc(r.id) + '"><img src="' + esc(r.img) + '" alt="" loading="lazy"></a>' : '<span class="im">ไม่มีภาพ</span>') +
+        '<div style="min-width:0"><div class="hd">' + chip({ t: r.type, c: r.type === IS_TYPES[0] ? 'warn' : 'info', i: r.type === IS_TYPES[0] ? 'alert' : 'info' }) + '<b>' + esc(r.who) + '</b><span class="small muted">' + esc(r.at) + ' · ' + esc(r.id) + '</span></div><p>' + esc(r.text) + '</p><span class="small muted">' + esc(r.page) + (r.done ? '<br>ปิดเรื่อง ' + esc(r.done) : '') + '</span></div>' +
+        '<button class="btn sm' + (r.done ? '' : ' primary') + '" data-is="done" data-id="' + esc(r.id) + '" data-v="' + (r.done ? 0 : 1) + '">' + (r.done ? 'เปิดอีกครั้ง' : ico('check', 15) + 'ดำเนินการแล้ว') + '</button></div>'; }).join('') : '<p class="muted">ยังไม่มีเรื่องแจ้งเข้ามา</p>') + '</div>' +
+      '<div class="panel glass"><div class="panel-head"><div><h2>ผู้รับแจ้งทาง LINE</h2><p class="sub">เลือกได้เฉพาะผู้ที่เชื่อมต่อ LINE แล้ว ถ้ายังไม่เคยเลือก ระบบส่งถึงบัญชี กปม. ทุกคนที่เชื่อมต่อไว้</p></div></div>' +
+      (d.links.length ? '<div class="is-to">' + d.links.map(function (l) { return '<label><input type="checkbox" name="isTo" value="' + esc(l.id) + '"' + (l.on ? ' checked' : '') + '>' + esc(l.name) + (l.audit ? ' <span class="small muted">กปม.</span>' : '') + '</label>'; }).join('') + '</div><button class="btn sm primary" style="margin-top:12px" data-is="saveto">' + ico('save', 15) + 'บันทึกผู้รับ</button>'
+        : '<p class="muted">' + (d.line ? 'ยังไม่มีผู้เชื่อมต่อ LINE' : 'ยังไม่ได้ตั้งค่า LINE') + '</p>') + '</div>';
+  }
+  return '<section class="view"><div><div class="eyebrow">ระบบ</div><h1>แจ้งปัญหาและข้อเสนอแนะ</h1></div>' + body + '</section>';
+}
+function isDone(id, v, b) { b.disabled = true; isApi('done', { id: id, done: v }).then(function (j) { (S.iss.rows || []).forEach(function (r) { if (r.id === id) r.done = j.done; }); render(); }, function (j) { b.disabled = false; toast((j && j.error) || 'บันทึกไม่สำเร็จ', 'alert'); }); }
+function isSaveTo(b) {
+  var ids = [].map.call(document.querySelectorAll('input[name=isTo]:checked'), function (x) { return x.value; }); if (!ids.length) return toast('เลือกผู้รับอย่างน้อย 1 คน', 'alert');
+  b.disabled = true; isApi('to', { ids: ids }).then(function (j) { S.iss.links = j.links; render(); toast('บันทึกผู้รับแล้ว ' + ids.length + ' คน'); }, function (j) { b.disabled = false; toast((j && j.error) || 'บันทึกไม่สำเร็จ', 'alert'); });
+}
 function toast(msg, icon) { var t = $('#toast'); t.innerHTML = ico(icon || 'check') + esc(msg); t.classList.add('show'); clearTimeout(tt); tt = setTimeout(function () { t.classList.remove('show'); }, 2400); }
 function curLv() { var I = indBy(S.ind), s = curSub(I); return { I: I, s: s, L: s.levels[Math.min(S.level, s.levels.length - 1)] }; }
 function openInd(code, tab) { S.ev = null; S.view = 'ind'; S.ind = code; S.tab = tab || 'dash'; S.sub = 0; S.level = 0; S.filter = 'all'; S.returning = false; document.body.classList.remove('nav-open'); render(); window.scrollTo(0, 0); }

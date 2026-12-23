@@ -16,12 +16,15 @@ function parseRange(r) {
   const m = /^'?((?:[^'!]|'')+?)'?(?:!([A-Z]+)(\d+)(?::([A-Z]+)(\d*))?)?$/.exec(r);
   return { tab: m[1].replace(/''/g, "'"), c1: m[2] ? col(m[2]) : 1, r1: m[3] ? +m[3] : 1, c2: m[4] ? col(m[4]) : 99, r2: m[5] ? +m[5] : null };
 }
-const books = {}, lineCalls = [], exports = [];
+const books = {}, lineCalls = [], exports = [], uploads = []; let driveDown = false;
 const pad = (row, n) => { while (row.length < n) row.push(''); return row; };
 async function fakeFetch(input, init = {}) {
   const url = new URL(input), method = init.method || 'GET', ok = b => new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } });
   if (url.host === 'oauth2.googleapis.com') return ok({ access_token: 'tok' });
   if (url.host === 'www.googleapis.com' && /\/drive\/v3\/files\/[^/]+\/export$/.test(url.pathname)) { exports.push(url.pathname.split('/')[4]); return new Response(new Uint8Array([80, 75, 3, 4]), { status: 200 }); }
+  if (url.host === 'www.googleapis.com' && url.pathname === '/upload/drive/v3/files') { if (driveDown) return new Response('no', { status: 403 }); uploads.push(await init.body.text()); return ok({ id: 'img' + uploads.length }); }
+  if (url.host === 'www.googleapis.com' && url.pathname === '/drive/v3/files' && method === 'GET') return ok({ files: [{ id: 'dirIssue', name: 'แจ้งปัญหาระบบ' }] });
+  if (url.host === 'www.googleapis.com' && /\/drive\/v3\/files\/img\d+$/.test(url.pathname)) return new Response(new Uint8Array([0xFF, 0xD8, 1]));
   if (url.host === 'api.line.me') { lineCalls.push({ path: url.pathname, body: JSON.parse(init.body), retry: init.headers['x-line-retry-key'] }); return ok({}); }
   if (url.host === 'sheets.googleapis.com' && /^\/v4\/spreadsheets\/[^/]+:batchUpdate$/.test(url.pathname)) { // addSheet
     const id = url.pathname.split('/')[3].split(':')[0], replies = [];
@@ -274,6 +277,25 @@ await ok('without LINE settings the app still boots (line disabled)', async () =
   const saved = env.LINE_CHANNEL_TOKEN; delete env.LINE_CHANNEL_TOKEN;
   try { const c = await signIn('3002'); const r = await call('/data-2570.js', { headers: { cookie: c } }); assert.match(await r.text(), /"line":\{"enabled":false\}/); }
   finally { env.LINE_CHANNEL_TOKEN = saved; }
+});
+await ok('problem report: kept in the sheet, picture stored, LINE only to the chosen people', async () => {
+  const push = () => lineCalls.filter(c => c.path === '/v2/bot/message/push');
+  reset(); env.FILES_FOLDER_ID = 'root'; const r1 = await signIn('3002'), a1 = await signIn('1000'), jpg = Buffer.from([0xFF, 0xD8, 0xFF, 1, 2]).toString('base64');
+  books.sys.line.push(['3002', 'U-rep', 'x', '', ''], ['1000', 'U-aud', 'x', '', '']); lineCalls.length = 0;
+  const send = (c, o) => post('/api/issue', c, { type: 'แจ้งปัญหา', text: 'กดบันทึกไม่ได้', page: 'RM › รายงานผล', dev: 'Chrome', img: jpg, w: 800, h: 400, ...o });
+  assert.equal((await call('/api/issue', { method: 'POST', headers: { origin: 'https://cbe.example' }, body: '{}' })).status, 401);
+  assert.equal((await send(r1, { text: ' ' })).status, 400); assert.equal((await send(r1, { img: Buffer.from('<svg/>').toString('base64') })).status, 415);
+  const j = await (await send(r1)).json(); assert.equal(j.sent, 1); assert.equal(j.img, true); assert.ok(uploads.at(-1).includes(j.id + '.jpg'));
+  const m = push(); assert.deepEqual(m.map(x => x.body.to), ['U-aud'], 'nobody chosen → linked กปม.');
+  const c = m[0].body.messages[0].contents, url = c.hero.url; assert.equal(c.hero.aspectRatio, '800:400'); assert.ok(JSON.stringify(c).includes('กดบันทึกไม่ได้') && JSON.stringify(c).includes('สมชาย RM'));
+  const img = await call(url.replace('https://cbe.example', '')); assert.equal(img.status, 200); assert.equal(img.headers.get('content-type'), 'image/jpeg');
+  assert.equal((await call(url.replace('https://cbe.example', '').replace('id=img', 'id=other'))).status, 403, 'signed for this picture only'); assert.equal((await call('/api/issue/img?id=img1&e=9999999999999&s=x')).status, 403);
+  assert.equal((await call('/api/issue/list', { headers: { cookie: r1 } })).status, 403); assert.equal((await post('/api/issue/to', r1, { ids: ['3002'] })).status, 403); assert.equal((await post('/api/issue/done', r1, { id: j.id, done: true })).status, 403);
+  const l = await (await call('/api/issue/list', { headers: { cookie: a1 } })).json(); assert.equal(l.rows.length, 1); assert.equal(l.rows[0].text, 'กดบันทึกไม่ได้'); assert.deepEqual(l.links.map(x => [x.id, x.on]), [['3002', false], ['1000', true]]);
+  assert.equal((await post('/api/issue/to', a1, { ids: ['3002'] })).status, 200); lineCalls.length = 0; driveDown = true;
+  const k = await (await send(r1, { type: 'ข้อเสนอแนะ', text: 'อยากได้ปุ่มใหญ่ขึ้น' })).json(); driveDown = false; assert.deepEqual([k.img, k.sent], [false, 1], 'a failed picture does not lose the report'); assert.deepEqual(push().map(x => x.body.to), ['U-rep']);
+  await post('/api/issue/done', a1, { id: j.id, done: true }); assert.match(books.sys.issue.find(x => x[0] === j.id)[8], /กปม\. ทดสอบ/);
+  await send(r1); await send(r1); await send(r1); assert.equal((await send(r1)).status, 429);
 });
 // DUMP_FLEX=<dir>: save sample messages for the LINE Flex Message Simulator
 if (process.env.DUMP_FLEX) {
