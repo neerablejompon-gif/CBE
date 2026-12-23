@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-23.1">
+<meta name="cbe-build" content="2026-12-23.2">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -1450,6 +1450,34 @@ td, th, .trow, .pl td, .doc, .lib-head { border-color: var(--hair-in) !important
 .is-to { display: flex; flex-wrap: wrap; gap: 8px 18px; } .is-to label { display: inline-flex; gap: 8px; align-items: center; min-height: 32px; cursor: pointer; }
 @media (max-width: 760px) { .is-tab { display: none; } .is-row { grid-template-columns: minmax(0, 1fr); } .is-row .im { width: 100%; height: 150px; } }
 @media print { .is-tab { display: none; } }
+/* ===== New Year card after sign-in (15 ธ.ค.–7 ม.ค., see nyOn). Resting styles = the opened card; keyframes play the envelope ===== */
+.ny { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; overflow: hidden; background: rgba(4,10,34,.74); animation: nyfade .35s ease both; }
+@keyframes nyfade { from { opacity: 0; } }
+.ny-x { position: absolute; z-index: 9; top: calc(14px + env(safe-area-inset-top, 0px)); right: 14px; width: 46px; height: 46px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.35); border-radius: 50%; background: rgba(12,26,72,.85); color: #fff; cursor: pointer; } .ny-x:hover { background: #1F5BFF; } .ny-x:focus-visible { outline: 3px solid #9CC4FF; outline-offset: 2px; }
+.ny-st { --w: min(410px, calc((100vw - 36px) / 1.1), calc((100vh - 96px) / 1.5)); position: relative; width: var(--w); height: calc(var(--w) * 1.36); margin-bottom: calc(var(--w) * .1); font-size: calc(var(--w) * .04); color: #fff; }
+.ny-env { position: absolute; left: -5%; width: 110%; top: calc(var(--w) * .37); height: calc(var(--w) * .62); transform: translateY(calc(var(--w) * .52)); animation: nyenv 4.2s ease-in-out both; }
+.ny-env > * { position: absolute; }
+.ny-back { inset: 0; border-radius: 3%; background: #8E1628; }
+.ny-flap { left: 0; right: 0; top: 0; height: 62%; transform-origin: 50% 0; transform: rotateX(180deg); z-index: 0; animation: nyflap 4.2s ease-in-out both; } .ny-flap svg, .ny-front svg { display: block; width: 100%; height: 100%; }
+.ny-front { inset: 0; z-index: 0; animation: nyfront 4.2s step-end both; }
+.ny-to { position: absolute; left: 6%; right: 6%; bottom: 5%; text-align: center; font: 600 1.15em/1.45 Mali, var(--font); color: #FFF1D0; }
+.ny-seal { position: absolute; z-index: 5; left: 50%; top: 62%; width: 17%; aspect-ratio: 1; transform: translate(-50%, -50%); opacity: 0; animation: nyseal 4.2s ease both; }
+.ny-pocket { left: 0; right: 0; bottom: 0; top: 0; z-index: 2; animation: nypocket 4.2s step-end both; }
+.ny-card { position: absolute; left: calc(var(--w) * .05); top: 0; width: var(--w); height: calc(var(--w) * 1.36); transform: translateY(calc(var(--w) * -.89)); transform-origin: 50% 0; overflow: hidden; border-radius: 1.4em; background: linear-gradient(#0B2350, #17448A 70%); box-shadow: 0 1.6em 4em rgba(0,0,10,.55); animation: nycard 4.2s ease-in-out both; }
+.ny-card > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+@keyframes nyenv { 0%, 36% { transform: none; } 5% { transform: rotate(-2deg); } 10% { transform: rotate(2deg); } 15% { transform: rotate(-1deg); } 20% { transform: none; } 64%, 68% { transform: translateY(calc(var(--w) * .63)); } 88%, 100% { transform: translateY(calc(var(--w) * .52)); } }
+@keyframes nyflap { 0%, 22% { transform: none; z-index: 4; } 29% { transform: rotateX(90deg); z-index: 4; } 29.1% { z-index: 0; } 36%, 100% { transform: rotateX(180deg); z-index: 0; } }
+@keyframes nyseal { 0%, 20% { opacity: 1; transform: translate(-50%, -50%); } 27%, 100% { opacity: 0; transform: translate(-50%, -20%) scale(1.3); } }
+@keyframes nyfront { 0% { z-index: 3; } 66%, 100% { z-index: 0; } }
+@keyframes nypocket { 0% { clip-path: inset(-300% -50% 2% -50%); } 66%, 100% { clip-path: none; } }
+@keyframes nycard { 0%, 34% { transform: translateY(calc(var(--w) * .06)) scale(.8); } 64%, 68% { transform: translateY(calc(var(--w) * -1.1)) scale(.8); } 88%, 100% { transform: translateY(calc(var(--w) * -.89)) scale(1); } }
+.ny-orn { animation: nyorn .9s cubic-bezier(.3,1.5,.5,1) both; }
+@keyframes nyorn { from { transform: translateY(-160px); } }
+.ny-fl { animation: nysnow 26s linear infinite; } @keyframes nysnow { to { transform: translateY(560px); } }
+.ny-tx { position: absolute; left: 6%; right: 6%; top: 31.5%; text-align: center; }
+.ny-tx h2 { margin: 0; font: 600 2.75em/1.35 Mali, var(--font); color: #FFE3A1; } .ny-tx b { display: block; margin: .1em 0 .35em; font: 600 1.42em/1.4 Mali, var(--font); color: #fff; overflow-wrap: anywhere; } .ny-tx p { margin: 0; font-size: 1.06em; line-height: 1.6; color: #E8F0FF; }
+.ny-from { position: absolute; left: 0; right: 0; bottom: 1.8%; display: flex; gap: .7em; align-items: center; justify-content: center; text-align: left; font-size: .92em; line-height: 1.4; color: #17305C; } .ny-from img { width: 2.9em; height: 2.9em; border-radius: 50%; background: #fff; } .ny-from b { display: block; font-size: 1.12em; }
+@media print { .ny { display: none; } }
 /* ===== sign-in: Christmas decoration (15–31 ธ.ค. every year, see xmasOn) ===== */
 .signin.xm { overflow: hidden; overflow: clip; padding-top: 76px; }
 @media (max-height: 760px) { .signin.xm { padding-top: 60px; padding-bottom: 16px; } }
@@ -2330,7 +2358,7 @@ function render() {
     return;
   }
   try { sessionStorage.removeItem('cbe:retried'); } catch (e) {}
-  if (U && !denied) lineAsk();
+  if (U && !denied) { lineAsk(); nyAsk(); }
   if (denied) { $('#root').innerHTML = '<main class="login"><div class="login-form glass" style="max-width:560px"><h2>' + ico('lock') + ' เข้าใช้งานไม่ได้</h2><p class="lead">' + esc(denied) + '</p><button class="btn" data-act="logout">เปลี่ยนบัญชี</button></div></main>'; return; }
   if (!window.CBE_FORMS) { $('#root').innerHTML = '<main class="login"><div class="login-form glass" style="max-width:560px"><h2>' + ico('info') + ' ยังไม่มีไฟล์ข้อมูล data.js</h2><p class="lead">data.js สร้างจากแบบฟอร์มรายงานผล Excel และไม่ได้เก็บใน repo สร้างด้วยคำสั่งใน mockup/README.md แล้วเปิดหน้านี้อีกครั้ง</p></div></main>'; return; }
   if (!U) { $('#root').innerHTML = vLogin(); return; }
@@ -4063,6 +4091,47 @@ function isDone(id, v, b) { b.disabled = true; isApi('done', { id: id, done: v }
 function isSaveTo(b) {
   var ids = [].map.call(document.querySelectorAll('input[name=isTo]:checked'), function (x) { return x.value; }); if (!ids.length) return toast('เลือกผู้รับอย่างน้อย 1 คน', 'alert');
   b.disabled = true; isApi('to', { ids: ids }).then(function (j) { S.iss.links = j.links; render(); toast('บันทึกผู้รับแล้ว ' + ids.length + ' คน'); }, function (j) { b.disabled = false; toast((j && j.error) || 'บันทึกไม่สำเร็จ', 'alert'); });
+}
+/* New Year card: once per person and device after sign-in, 15 ธ.ค.–7 ม.ค.; ?greet=1 shows it again */
+function nyOn(d) { return (d.getMonth() === 11 && d.getDate() >= 15) || (d.getMonth() === 0 && d.getDate() <= 7); }
+function nyYear(d) { return d.getFullYear() + 543 + (d.getMonth() === 11 ? 1 : 0); }
+function nyName(n) { // real people get "คุณ"; shared and test accounts do not
+  n = String(n || '').replace(/\s+/g, ' ').trim();
+  return !n || /^(test|ผู้ใช้ทดลอง)$/i.test(n) ? 'ชาว CBE ทุกท่าน' : /^(คุณ|นาย|นาง|น\.ส\.|ดร\.|ผู้ดูแล)/.test(n) ? n : 'คุณ' + n;
+}
+var NY_SEEN = false;
+function nyAsk() {
+  if (NY_SEEN) return; NY_SEEN = true;
+  var d = new Date(), force = /[?&]greet=1\b/.test(location.search), key = 'cbe:ny' + nyYear(d) + ':' + ((API && API.me && API.me.id) || U.role);
+  if (!force) { if (!nyOn(d)) return; try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) { return; } } // storage blocked: stay quiet instead of showing it on every load
+  nyOpen(nyName(API && API.me ? API.me.name : ''), nyYear(d));
+}
+function nyPara(x, y, k) { // rubber tree: tapping cut and latex cup
+  return '<g transform="translate(' + x + ' ' + y + ') scale(' + k + ')"><path d="M-9 0 Q-6 -60 -5 -120 L7 -120 Q7 -60 11 0 Z" fill="#8B7768"/><path d="M-3 -40 Q-4 -90 -1 -120" stroke="#A8968A" stroke-width="3" fill="none"/><path d="M-8 -52 L9 -40" stroke="#4E3B30" stroke-width="3.5"/><path d="M9 -40 V-32" stroke="#fff" stroke-width="2.5"/><path d="M1 -32 H17 L15 -20 Q9 -17 3 -20 Z" fill="#C4512D"/><ellipse cx="9" cy="-32" rx="8" ry="2.6" fill="#fff"/><path d="M1 -120 L-24 -150 M1 -118 L28 -152 M1 -122 L2 -165" stroke="#8B7768" stroke-width="5" stroke-linecap="round"/>' +
+    [[-30, -158, 26, 18, '#2C7A52'], [30, -160, 27, 18, '#24694A'], [0, -178, 32, 22, '#3A9163'], [-14, -146, 22, 13, '#24694A'], [18, -144, 22, 13, '#2C7A52']].map(function (c) { return '<ellipse cx="' + c[0] + '" cy="' + c[1] + '" rx="' + c[2] + '" ry="' + c[3] + '" fill="' + c[4] + '"/>'; }).join('') +
+    '<path d="M-30 -186 Q0 -210 30 -186 Q18 -188 10 -184 Q0 -192 -10 -184 Q-18 -188 -30 -186 Z M-54 -166 Q-42 -182 -26 -174 Q-38 -172 -54 -166 Z M56 -168 Q44 -184 28 -176 Q42 -174 56 -168 Z" fill="#fff"/></g>';
+}
+function nyFir(x, y, k) { return '<g transform="translate(' + x + ' ' + y + ') scale(' + k + ')"><rect x="-5" y="-14" width="10" height="16" fill="#6B4A35"/><path d="M0 -120 L26 -78 H14 L36 -44 H20 L44 -10 H-44 L-20 -44 H-36 L-14 -78 H-26 Z" fill="#1F6B49"/><path d="M0 -120 L16 -94 Q6 -98 0 -92 Q-6 -98 -16 -94 Z" fill="#fff"/></g>'; }
+function nySanta(x, y, k) { return '<g transform="translate(' + x + ' ' + y + ') scale(' + k + ')"><path d="M28 134 Q20 82 56 76 Q92 82 86 134 Z" fill="#E0263C"/><path d="M27 112 Q57 122 87 112 L87 121 Q57 131 27 121 Z" fill="#241C33"/><rect x="50" y="111" width="14" height="13" rx="2" fill="none" stroke="#F6C445" stroke-width="3"/><path d="M26 130 Q57 142 88 130 L88 138 Q57 148 26 138 Z" fill="#fff"/>' + XM_HEAD + '<path d="M32 92 Q16 84 12 66" fill="none" stroke="#C81C33" stroke-width="13" stroke-linecap="round"/><circle cx="11" cy="58" r="8" fill="#2FA66A"/><path d="M82 92 Q94 100 90 112" fill="none" stroke="#C81C33" stroke-width="13" stroke-linecap="round"/><circle cx="88" cy="116" r="8" fill="#2FA66A"/></g>'; }
+function nyOpen(name, year) {
+  if (document.getElementById('nyRoot')) return;
+  if (!document.getElementById('nyFont')) { var l = document.createElement('link'); l.id = 'nyFont'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Mali:wght@600&display=swap'; document.head.appendChild(l); }
+  var fl = '', i, r = function (i, k) { var v = Math.sin((i + 1) * k) * 43758.5; return v - Math.floor(v); };
+  for (i = 0; i < 46; i++) { var x = (r(i, 12.9) * 520).toFixed(0), y = r(i, 7.3) * 560, c = 'r="' + (1 + r(i, 3.7) * 2.6).toFixed(1) + '" opacity="' + (.35 + r(i, 5) * .5).toFixed(2) + '"/>'; fl += '<circle cx="' + x + '" cy="' + y.toFixed(0) + '" ' + c + '<circle cx="' + x + '" cy="' + (y - 560).toFixed(0) + '" ' + c; }
+  var orn = String(year).split('').map(function (t, n) { var x = [130, 217, 304, 391][n], y = [36, 70, 42, 76][n]; return '<g class="ny-orn" style="animation-delay:' + (3 + n * .15).toFixed(2) + 's"><path d="M' + x + ' -40 V' + y + '" stroke="#E9C46A" stroke-width="1.6"/><rect x="' + (x - 7) + '" y="' + (y - 3) + '" width="14" height="9" rx="2" fill="#E9C46A"/><circle cx="' + x + '" cy="' + (y + 38) + '" r="34" fill="' + (n % 2 ? '#1F7A54' : '#C4253A') + '"/><ellipse cx="' + (x - 12) + '" cy="' + (y + 24) + '" rx="7" ry="11" fill="#fff" opacity=".25" transform="rotate(30 ' + (x - 12) + ' ' + (y + 24) + ')"/><text x="' + x + '" y="' + (y + 54) + '" text-anchor="middle" font-size="44" font-weight="800" font-family="Manrope, sans-serif" fill="#FFF6DF">' + t + '</text></g>'; }).join('');
+  var el = document.createElement('div'); el.id = 'nyRoot'; el.className = 'ny'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'nyT');
+  el.innerHTML = '<button class="ny-x" aria-label="ปิดการ์ดอวยพร">' + ico('x', 20) + '</button><div class="ny-st"><div class="ny-env"><div class="ny-back"></div>' +
+    '<div class="ny-flap" aria-hidden="true"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M1 0 H99 Q100 0 99 1.5 L53 38.5 Q50 41 47 38.5 L1 1.5 Q0 0 1 0 Z" fill="#D9354A"/></svg></div>' +
+    '<div class="ny-pocket"><div class="ny-card"><svg viewBox="0 0 520 707" aria-hidden="true"><defs><linearGradient id="nyG" x1="0" y1="0" x2="0" y2="1"><stop offset=".28" stop-color="#fff"/><stop offset=".33" stop-color="#1a1a1a"/><stop offset=".6" stop-color="#1a1a1a"/><stop offset=".65" stop-color="#fff"/></linearGradient><mask id="nyM" maskUnits="userSpaceOnUse" x="0" y="0" width="520" height="707"><rect width="520" height="707" fill="url(#nyG)"/></mask></defs><g mask="url(#nyM)"><g class="ny-fl" fill="#fff">' + fl + '</g></g>' + orn +
+      '<path d="M0 527 Q130 477 270 517 T520 493 V707 H0 Z" fill="#1C4E8C"/>' + nyFir(60, 567, 1) + nyFir(462, 563, 1.05) + nyPara(140, 597, .9) + nyPara(388, 599, .9) + '<path d="M0 589 Q140 555 280 585 T520 573 V707 H0 Z" fill="#CFE0F2"/>' + nySanta(212, 507, .86) + '<path d="M0 641 Q180 613 330 639 T520 629 V707 H0 Z" fill="#fff"/></svg>' +
+      '<div class="ny-tx"><h2 id="nyT">สวัสดีปีใหม่<span class="sr"> ' + year + '</span></h2><b>' + esc(name) + '</b><p>ขอให้ปีใหม่นี้เป็นปีแห่งความสุข สุขภาพแข็งแรง<br>และความสำเร็จในทุกภารกิจ</p></div>' +
+      '<div class="ny-from"><img src="assets/raot-logo.png" alt=""><span>ด้วยความปรารถนาดี<b>การยางแห่งประเทศไทย</b></span></div></div></div>' +
+    '<div class="ny-front" aria-hidden="true"><svg viewBox="0 0 560 316" preserveAspectRatio="none"><path d="M0 8 Q0 0 9 5 L270 178 Q280 184 290 178 L551 5 Q560 0 560 8 V304 Q560 316 548 316 H12 Q0 316 0 304 Z" fill="#C4253A"/><path d="M5 313 L250 168 M555 313 L310 168" stroke="#A71C30" stroke-width="2.5" fill="none"/></svg><span class="ny-to">ถึง ' + esc(name) + '</span></div>' +
+    '<svg class="ny-seal" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" fill="#E8B23A"/><circle cx="40" cy="40" r="31" fill="none" stroke="#B9821C" stroke-width="2.5"/><g transform="translate(-1 6) scale(.7)">' + XM_HEAD + '</g></svg></div></div>';
+  var last = document.activeElement, shut = function () { document.removeEventListener('keydown', key, true); el.remove(); if (last && last.isConnected && last.focus) last.focus(); };
+  var key = function (e) { if (e.key === 'Escape') { e.stopImmediatePropagation(); shut(); } else if (e.key === 'Tab') { e.preventDefault(); el.firstChild.focus(); } };
+  el.addEventListener('click', function (e) { if (e.target.closest('.ny-x') || !e.target.closest('.ny-env')) shut(); }); document.addEventListener('keydown', key, true);
+  document.body.appendChild(el); el.firstChild.focus();
 }
 function toast(msg, icon) { var t = $('#toast'); t.innerHTML = ico(icon || 'check') + esc(msg); t.classList.add('show'); clearTimeout(tt); tt = setTimeout(function () { t.classList.remove('show'); }, 2400); }
 function curLv() { var I = indBy(S.ind), s = curSub(I); return { I: I, s: s, L: s.levels[Math.min(S.level, s.levels.length - 1)] }; }
