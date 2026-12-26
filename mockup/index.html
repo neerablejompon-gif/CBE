@@ -738,8 +738,6 @@ input.sr:focus-visible + .attach { outline: 2px solid var(--primary); outline-of
 .tm-pills button:hover { border-color: var(--primary); }
 .tm-pills button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
 .tm-pills .num { min-width: 20px; padding: 1px 6px; border-radius: 999px; font-size: 11.5px; font-weight: 700; text-align: center; background: var(--mute-bg); color: var(--ink-2); }
-.round-bar { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 10px 14px; } .round-bar p { margin: 0; flex-basis: 100%; }
-.round-bar .rb { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; } .round-bar [aria-pressed="true"] .rb { color: #fff; }
 .tm-pills .num.due { background: var(--warn-bg); color: var(--warn); }
 .tm-pills button[aria-pressed="true"] .num { background: #fff; color: var(--primary); }
 .tm-list { max-height: 420px; overflow-y: auto; margin-top: 8px; }
@@ -1405,10 +1403,6 @@ td, th, .trow, .pl td, .doc, .lib-head { border-color: var(--hair-in) !important
 .pf-box b { display: flex; align-items: center; gap: 6px; color: var(--info); } .pf-box p { margin: 6px 0 0; white-space: pre-wrap; font-size: 13.5px; }
 .pf-panel { margin-bottom: 20px; } .pf-item { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; width: 100%; text-align: left; padding: 10px 12px; border: 0; border-top: 1px solid var(--hair); background: none; font: inherit; color: var(--ink); cursor: pointer; white-space: pre-wrap; }
 .pf-item:hover { background: var(--primary-soft); } .pf-item .code { font-weight: 700; color: var(--primary); }
-.cyc, .cyc-h { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; } .cyc { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-.cyc li { display: flex; flex-direction: column; padding: 9px 12px; border: 1px solid var(--hair); border-radius: var(--r-sm); font-size: 13px; } .cyc li b { font-size: 14.5px; } .cyc li small { color: var(--warn); font-weight: 600; } .cyc li.nx { border-color: var(--accent, #1F5BFF); box-shadow: inset 0 0 0 1px var(--accent, #1F5BFF); }
-.cyc-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto; align-items: end; } .cyc-h li { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13.5px; }
-@media (max-width: 640px) { .cyc { grid-template-columns: 1fr 1fr; } .cyc-add { grid-template-columns: 1fr; } }
 .cfgp { border-collapse: collapse; } .cfgp th, .cfgp td { padding: 8px 12px; text-align: center; border-bottom: 1px solid var(--hair); } .cfgp td:first-child, .cfgp th:first-child { text-align: left; white-space: nowrap; } .cfgp input { width: 18px; height: 18px; accent-color: var(--ok); }
 .pai { border: 1px solid color-mix(in srgb, var(--primary) 25%, transparent); border-radius: 14px; padding: 12px 14px; background: var(--primary-soft); display: flex; flex-direction: column; gap: 6px; }
 .pai-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .pai-h h4 { margin: 0; display: flex; gap: 6px; align-items: center; }
@@ -1517,29 +1511,6 @@ td, th, .trow, .pl td, .doc, .lib-head { border-color: var(--hair-in) !important
 @media (max-width: 1160px) { .xm-climb { display: none; } .xm-peek { display: block; } }
 @media (max-width: 900px) { .signin.xm { padding-top: 104px; } .xm-snow i:nth-child(2n) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .xm-snow { display: none; } }
-/* ===== sign-in: Chinese New Year and Songkran (dates in festNow). Shares .xm for spacing; .fs-side art needs room beside the card ===== */
-.fs-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-.fs-bg i { position: absolute; top: -26px; left: var(--x); width: var(--s); height: var(--s); opacity: var(--o); animation: fsfall var(--d) linear var(--w) infinite; will-change: transform; } .fs-bg i svg { display: block; width: 100%; height: 100%; }
-@keyframes fsfall { 25% { transform: translate3d(var(--a), 27vh, 0) rotate(100deg); } 50% { transform: translate3d(0, 55vh, 0) rotate(190deg); } 75% { transform: translate3d(var(--a), 82vh, 0) rotate(280deg); } to { transform: translate3d(0, 110vh, 0) rotate(360deg); } }
-.fs-deco { display: contents; }
-.fs-corner { position: absolute; left: -4px; top: -5px; width: 245px; height: auto; transform-origin: 0 0; } .fs-songkran .fs-corner { width: 300px; }
-.fs-cap { position: absolute; left: -7px; width: calc(100% + 14px); z-index: 2; overflow: visible; pointer-events: none; filter: drop-shadow(0 5px 6px rgba(20, 0, 10, .3)); }
-.fs-side { position: absolute; z-index: 3; pointer-events: none; overflow: visible; }
-.fs-peek { display: none; position: absolute; z-index: 1; bottom: calc(100% - 4px); left: 50%; margin-left: 34px; width: 100px; pointer-events: none; animation: fspeek 1s cubic-bezier(.3,1.4,.5,1) .4s both; } @keyframes fspeek { from { transform: translateY(70px); } }
-.fs-lamp { transform-origin: 50% 0; animation: fssway 5s ease-in-out infinite alternate; } .fs-lamp.r { animation-duration: 4.2s; animation-delay: -2s; } @keyframes fssway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
-.fs-give { animation: fsgive 5s ease-in-out infinite; } @keyframes fsgive { 0%, 55%, 100% { transform: none; } 65%, 85% { transform: translate(-5px, -9px); } }
-.fs-spray { transform-origin: 16px 8px; animation: fsspray 4.5s ease-out infinite; } @keyframes fsspray { 0%, 8% { transform: scale(.05); opacity: 0; } 26%, 66% { transform: none; opacity: 1; } 84%, 100% { transform: translateY(14px); opacity: 0; } }
-.fs-wave { position: absolute; left: 0; bottom: 0; width: 200%; height: 90px; animation: fswave 16s linear infinite; } .fs-wave.b { animation-duration: 11s; animation-direction: reverse; } @keyframes fswave { to { transform: translateX(-50%); } }
-.fs-cny .lg-bg { background: radial-gradient(1000px 640px at 14% 6%, #A3122C, transparent 62%), radial-gradient(900px 620px at 92% 96%, #8E1024, transparent 58%), linear-gradient(160deg, #2A0410, #5A0A1C 50%, #3A0614); }
-.fs-cny .lg-bg .o1 { background: radial-gradient(circle, #E2433F, #A31428 55%, transparent 70%); opacity: .4; } .fs-cny .lg-bg .o2 { background: radial-gradient(circle, #F6B63C, #B2461E 50%, transparent 70%); opacity: .3; } .fs-cny .lg-bg .o3 { background: radial-gradient(circle, #D8344A, #7A0F24 50%, transparent 70%); }
-.fs-cny .lg-card { background: linear-gradient(165deg, rgba(122,16,36,.88), rgba(74,9,24,.94)); } .fs-cny .lg-sys { color: #FFD98A; } .fs-cny .lg-hero h1 em { background-image: linear-gradient(90deg, #FFE9A8, #F6B63C); }
-.fs-cny .lg-label { color: #FFE6CF; } .fs-cny .lg-input > svg, .fs-cny .lg-eye { color: #F0C98C; } .fs-cny .lg-input { border-color: rgba(255,217,138,.34); } .fs-cny .lg-input:focus-within { border-color: #FFD98A; box-shadow: 0 0 0 4px rgba(255,203,82,.24); } .fs-cny .lg-pill i { background: #FFCB52; }
-.fs-cny .lg-btn { background: linear-gradient(120deg, #F6C24A, #E59A1E); color: #4A0A18; box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 14px 30px -12px rgba(20,0,6,.8); } .fs-cny .lg-btn:focus-visible { outline-color: #FFE9A8; } .fs-cny .lg-btn .spin { border-color: rgba(74,10,24,.3); border-top-color: #4A0A18; }
-.fs-songkran .lg-bg { background: linear-gradient(160deg, #0A3D86, #0C6BB8 55%, #0A93B8); } .fs-songkran .lg-bg i { opacity: .28; } .fs-songkran .lg-card { background: linear-gradient(165deg, rgba(8,62,140,.86), rgba(6,92,168,.9)); }
-@media (max-width: 1340px) { .fs-side { display: none; } .fs-peek { display: block; } }
-@media (max-width: 900px) { .fs-corner, .fs-songkran .fs-corner { width: 180px; } .fs-bg i:nth-of-type(2n) { display: none; } .fs-wave { height: 60px; } }
-@media (max-height: 720px) { .fs-corner, .fs-songkran .fs-corner { width: 180px; } }
-@media (prefers-reduced-motion: reduce) { .fs-bg i { display: none; } }
 </style>
 </head>
 <body>
@@ -1811,7 +1782,7 @@ function gapArr(L, k) { if (!Array.isArray(L[k]) || L[k].length !== 12) L[k] = [
 function subStep(c) { return { custom: true, src: c.src || 'own', name: c.n || '', unit: c.u || (c.mo === 'pct' ? '%' : 'ครั้ง'), mode: c.mo === 'pct' ? 'pct' : 'count', target: +c.t || 0, plan: arr12(c.p), result: arr12(c.r), ab: c.ab || null, tx: c.x || '', tw: !!c.xw }; }
 function hasPlan(st) { return !!(sum(st.plan) || (!st.custom && st.target)); }
 // Month index of the last report whose deadline (5th of the next month) has passed; a shortfall after it is 'due', not yet 'late'
-function dueTo(m) { return Math.min(m, FY !== CUR_FY ? 11 : winM() - 1); }
+function dueTo(m) { return Math.min(m, FY !== CUR_FY ? 11 : openM() - 1); }
 function stepStat(st, m) { var tg = stTarget(st), cp = cum(st.plan, m), cr = cum(st.result, m); return hasPlan(st) && cr >= tg ? 'done' : cp === 0 ? 'wait' : cr >= cp ? 'ontrack' : cr >= cum(st.plan, dueTo(m)) ? 'due' : 'late'; }
 function stepsStat(list, m) {
   var planned = list.filter(hasPlan);
@@ -1825,27 +1796,18 @@ function gapPctOf(L) { var v = stepsPct(L.gsteps || []); return v != null ? v : 
 function gapStat(L, m) { return stepsStat(L.gsteps || [], m); }
 // SCM (SM/CM) and KM&IM (KM/IM) are sent and reviewed per part (wf key "IND|PART"); a reporter sees their own part,
 // everyone else the indicator as a whole: any part waiting → submitted, all approved → approved
-// Every month is a round of its own: key + "@month"; FY 2570 ต.ค.–ธ.ค. are one round under the plain key (rk() is the same in _worker.js).
-// m left out = the round of the month on screen (a month still to come shows the current round)
-function rk(fy, m) { return fy === 2570 && m < 3 ? '' : '@' + m; }
-function roundEnd(m) { return FY === 2570 && m < 3 ? 2 : m; }
-function roundM() { return Math.min(roundEnd(S.month), curMonth()); }
-function roundName(m) { return FY === 2570 && m < 3 ? 'ไตรมาส 1 (ต.ค.–ธ.ค.)' : MONTHS[m]; }
-// Rounds up to now, named by their last month
-function rounds() { var o = []; if (FY !== CUR_FY) return o; for (var m = 0, c = curMonth(); m <= c; m++) if (m === c || rk(FY, m) !== rk(FY, m + 1)) o.push(m); return o; }
-function keyPart(k) { return (k.split('|')[1] || '').replace(/[@:].*$/, ''); }
-function wfKey(I, p, m) { return (I.parts.length > 1 && p ? I.code + '|' + p : I.code) + rk(FY, m == null ? roundM() : m); }
-function partWf(I, p, m) { return I.fy !== CUR_FY ? 'approved' : WFS[wfKey(I, p, m)] || WFS[I.code + rk(FY, m == null ? roundM() : m)] || 'draft'; }
-function wfOf(I, m) {
+function wfKey(I, p) { return I.parts.length > 1 && p ? I.code + '|' + p : I.code; }
+function partWf(I, p) { return I.fy !== CUR_FY ? 'approved' : WFS[wfKey(I, p)] || WFS[I.code] || 'draft'; }
+function wfOf(I) {
   if (I.fy !== CUR_FY) return 'approved';
-  if (I.parts.length < 2) return partWf(I, null, m);
-  if (U && U.role === 'reporter' && U.ind === I.code && U.part) return partWf(I, U.part, m);
-  var a = I.parts.map(function (p) { return partWf(I, p.key, m); });
+  if (I.parts.length < 2) return WFS[I.code] || 'draft';
+  if (U && U.role === 'reporter' && U.ind === I.code && U.part) return partWf(I, U.part);
+  var a = I.parts.map(function (p) { return partWf(I, p.key); });
   return a.every(function (x) { return x === 'approved'; }) ? 'approved' : a.indexOf('submitted') > -1 ? 'submitted' : a.indexOf('returned') > -1 ? 'returned' : 'draft';
 }
 // wf keys a กปม. action applies to: the parts in state `from` (every part when none is)
 function actKeys(I, from) {
-  if (I.parts.length < 2) return [wfKey(I)];
+  if (I.parts.length < 2) return [I.code];
   var mine = function (p) { return isAudit() && isSelfRv(I.code, p.key); }; // a reviewer who reports SM acts on CM only
   var ks = I.parts.filter(function (p) { return partWf(I, p.key) === from && !mine(p); }).map(function (p) { return wfKey(I, p.key); });
   return ks.length ? ks : I.parts.filter(function (p) { return !mine(p); }).map(function (p) { return wfKey(I, p.key); });
@@ -1855,7 +1817,7 @@ function snapRep(s, L) { return { at: Date.now(), t: thDate(new Date()), n: Stri
 function snapPlan(s, L) { var f = function (a) { return (a || []).filter(hasPlan).map(function (x) { return [String(x.name || '').slice(0, 200), arr12(x.plan).join(',')]; }); }; return { at: Date.now(), t: thDate(new Date()), st: f(L.steps), gs: f(L.gsteps), ac: String(L.action || '').slice(0, 1500) }; }
 // Snapshot every level of the forms being returned, so the next review can show what the reporter changed
 function snapReturn(I, keys) {
-  var parts = keys.map(function (k) { return keyPart(k) || null; });
+  var parts = keys.map(function (k) { return k.split('|')[1] || null; });
   I.subs.forEach(function (s) { if (parts[0] && parts.indexOf(s.part) < 0) return; s.levels.forEach(function (L) { if ((L.narrative || '').trim() || L.mr.some(function (m) { return m.has || m.evidence; })) SNAP['R|' + lvKey(s, L)] = snapRep(s, L); }); });
   store('snap' + FY, SNAP);
 }
@@ -1906,28 +1868,11 @@ function snipAct(d) {
   if (d.act === 'snip-del') sn.splice(+d.i, 1);
   CFG.snips = sn.slice(0, 30); store('cfg' + FY, CFG); render(); toast(d.act === 'snip-del' ? 'ลบจากคลังข้อความแล้ว' : 'เก็บในคลังข้อความแล้ว', 'check');
 }
-function setWf(I, from, v, note) { var ks = actKeys(I, from); if (v === 'returned' && isAudit()) snapReturn(I, ks); ks.forEach(function (k) { WFS[k] = v; if (note != null) WF_NOTE[k] = note; }); store('wf' + FY, WFS); if (note != null) store('wfnote' + FY, WF_NOTE); return ks.map(function (k) { return keyPart(k) || I.code; }).join(', '); }
+function setWf(I, from, v, note) { var ks = actKeys(I, from); if (v === 'returned' && isAudit()) snapReturn(I, ks); ks.forEach(function (k) { WFS[k] = v; if (note != null) WF_NOTE[k] = note; }); store('wf' + FY, WFS); if (note != null) store('wfnote' + FY, WF_NOTE); return ks.map(function (k) { return k.split('|')[1] || k; }).join(', '); }
 function partsWf(I) { return I.parts.length < 2 ? '' : I.parts.map(function (p) { return p.key + ' ' + WF[partWf(I, p.key)].t; }).join(' · '); }
-function retNote(I) { var ks = U.role === 'reporter' ? [wfKey(I, U.part)] : I.parts.length < 2 ? [wfKey(I)] : I.parts.filter(function (p) { return partWf(I, p.key) === 'returned'; }).map(function (p) { return wfKey(I, p.key); });
-  return ks.map(function (k) { return WF_NOTE[k] ? (I.parts.length > 1 && U.role !== 'reporter' ? keyPart(k) + ': ' : '') + WF_NOTE[k] : ''; }).filter(Boolean).join('\n'); }
-function sentOf(I) { return I.parts.length < 2 ? WF_NOTE[wfKey(I) + ':sent'] : I.parts.map(function (p) { return WF_NOTE[wfKey(I, p.key) + ':sent'] || ''; }).sort().pop(); }
-// Every round waiting for กปม., oldest first
-function waitAll() { var o = []; rounds().forEach(function (m) { INDS.forEach(function (I) { if (wfOf(I, m) === 'submitted') o.push({ I: I, m: m }); }); }); return o; }
-function setMonth(m) { S.month = m; RUNS = {}; S.fid = null; S.approveWarn = false; S.returning = false; S.confirmSubmit = false; S.subAck = false; }
-// Reporters land on last month's round until its deadline, unless it has been sent
-function startMonth() {
-  var c = curMonth(), I = U && U.role === 'reporter' && indBy(U.ind);
-  return I && FY === CUR_FY && c > 0 && lastOpen() && rk(FY, c - 1) !== rk(FY, c) && /^(draft|returned)$/.test(wfOf(I, c - 1)) ? c - 1 : c;
-}
-// One button per round with its status (one indicator) or the number waiting (I = null, review page); hidden while there is only one round
-function roundBar(I) {
-  var rs = rounds(); if (rs.length < 2) return '';
-  var on = roundM(), wait = I ? [] : waitAll(), back = I && U.role === 'reporter' ? rs.filter(function (m) { return rk(FY, m) !== rk(FY, on) && wfOf(I, m) === 'returned'; }) : [];
-  return '<div class="round-bar glass"><b class="small muted">รอบรายงาน</b><div class="tm-pills" role="group" aria-label="เลือกรอบรายงาน">' + rs.map(function (m) {
-      var w = I ? WF[wfOf(I, m)] : null, n = wait.filter(function (x) { return x.m === m; }).length;
-      return '<button data-round="' + m + '" aria-pressed="' + (rk(FY, m) === rk(FY, on)) + '">' + roundName(m) + (w ? '<span class="rb ' + w.c + '">' + ico(w.i, 13) + w.t + '</span>' : n ? '<span class="num due">รอตรวจ ' + n + '</span>' : '') + '</button>'; }).join('') + '</div>' +
-    (back.length ? '<p class="small bad">' + ico('undo', 13) + ' กปม. ส่งกลับรอบ ' + back.map(roundName).join(', ') + ' · กดที่รอบนั้นเพื่อแก้ไขแล้วส่งใหม่</p>' : '') + '</div>';
-}
+function retNote(I) { var ks = U.role === 'reporter' ? [wfKey(I, U.part)] : I.parts.length < 2 ? [I.code] : I.parts.filter(function (p) { return partWf(I, p.key) === 'returned'; }).map(function (p) { return wfKey(I, p.key); });
+  return ks.map(function (k) { return WF_NOTE[k] ? (I.parts.length > 1 && U.role !== 'reporter' ? k.split('|')[1] + ': ' : '') + WF_NOTE[k] : ''; }).filter(Boolean).join('\n'); }
+function sentOf(I) { return I.parts.length < 2 ? WF_NOTE[I.code + ':sent'] : I.parts.map(function (p) { return WF_NOTE[wfKey(I, p.key) + ':sent'] || ''; }).sort().pop(); }
 function logIt(what) { LOG.unshift({ t: thDate(new Date()) + ' ' + new Date().toTimeString().slice(0, 5), who: userLabel(), what: what }); LOG = LOG.slice(0, 60); store('log', LOG); if (API) { OUTBOX.log.push(what); schedule(); } }
 applyPatches();
 
@@ -2124,7 +2069,7 @@ function setYear(fy) {
   FY = fy; INDS = yearInds(fy);
   P = store('patch' + fy) || {}; UNLOCK = store('unlock' + fy) || {}; WFS = store('wf' + fy) || {}; WF_NOTE = store('wfnote' + fy) || {}; TRI = store('tri' + fy) || {}; TRI_NOTE = store('trinote' + fy) || {}; CFG = store('cfg' + fy) || {}; AI_RES = store('ai' + fy) || {}; PFB = store('pfb' + fy) || {}; PFS = store('pfsent' + fy) || {}; PRV = store('prv' + fy) || {}; SNAP = store('snap' + fy) || {};
   if (fy === CUR_FY && !INDS.patched) { applyPatches(); INDS.patched = true; }
-  RUNS = {}; S.month = fy === CUR_FY ? startMonth() : 11; S.rv = null; S.fid = null; S.returning = false;
+  RUNS = {}; S.month = fy === CUR_FY ? curMonth() : 11; S.rv = null; S.fid = null; S.returning = false;
 }
 function curMonth() { return (new Date().getMonth() + 3) % 12; } // ต.ค. = 0
 function aiRun(I) {
@@ -2175,24 +2120,9 @@ function canSee(code) { return U && (U.role !== 'reporter' || U.ind === code); }
 // A part reporter (SM, CM, KM, IM) sees the whole indicator but edits only its own part
 function canEdit(I, s) { return U && I.fy === CUR_FY && U.role === 'reporter' && U.ind === I.code && (!s || !U.part || s.part === U.part) && ['draft', 'returned'].indexOf(wfOf(I)) > -1; }
 function userLabel() { return !U ? '' : U.role === 'audit' ? 'กปม.' : U.role === 'exec' ? 'ผู้บริหาร' : 'ผู้รายงาน ' + (U.part || indBy(U.ind).label); }
-// Reporting deadline: the 5th of a calendar month (mo from 0), or the first working day after it when the 5th is a weekend or holiday.
-// TH_HOL = fixed-date public holidays (one on a weekend is made up on Monday); hol = days added by กปม. (cfg "hol" { 'YYYY-MM-DD': name })
-// Same code in _worker.js and index.html; tests/mockup/cycle_test.js compares them
-var TH_HOL = ['01-01', '04-06', '04-13', '04-14', '04-15', '05-04', '06-03', '07-28', '08-12', '10-13', '10-23', '12-05', '12-10', '12-31'];
-function dueDay(y, mo, hol) {
-  var d = new Date(Date.UTC(y, mo, 5)), iso = function (x) { return x.toISOString().slice(0, 10); }, fix = function (n) { return TH_HOL.indexOf(iso(new Date(+d - n * 864e5)).slice(5)) >= 0; };
-  for (var i = 0; i < 31; i++, d = new Date(+d + 864e5)) {
-    var w = d.getUTCDay();
-    if (w !== 0 && w !== 6 && !fix(0) && !(w === 1 && (fix(1) || fix(2))) && !(hol && hol[iso(d)])) break;
-  }
-  return iso(d);
-}
-// report for month m is due in the following month (FY 2570 = Oct 2026 – Sep 2027)
-function dueIso(m) { return dueDay(FY - 544 + (m >= 3 ? 1 : 0), (m + 9) % 12 + 1, CFG.hol); }
-function deadline() { var a = dueIso(roundEnd(S.month)).split('-'); return new Date(+a[0], +a[1] - 1, +a[2]); }
-function lastOpen() { var d = new Date(); return isoDay(d) <= dueDay(d.getFullYear(), d.getMonth(), CFG.hol); } // last month still takes results
+// report for month m is due on the 5th of the following month (FY 2570 = Oct 2026 – Sep 2027)
+function deadline() { var m = S.month; return new Date(FY - 544 + (m >= 3 ? 1 : 0), (m + 9) % 12 + 1, 5); }
 
-if (U) S.month = startMonth();
 function applyTheme() {
   if (S.theme) document.documentElement.setAttribute('data-theme', S.theme);
   var a = document.documentElement.getAttribute('data-theme');
@@ -2208,7 +2138,7 @@ function sidebar() {
   var h = '<div class="brand"><img class="brand-logo" src="assets/cbe-logo-side.png" width="640" height="208" alt="CBE Core Business Enablers"><img class="brand-mini" src="assets/cbe-icon.png" width="40" height="40" alt="CBE"><span class="brand-org">การยางแห่งประเทศไทย</span></div>' +
     '';
   if (U.role !== 'reporter') {
-    var q = waitAll().length;
+    var q = INDS.filter(function (I) { return wfOf(I) === 'submitted'; }).length;
     h += '<div class="nav-label">องค์กร</div>' + nav('data-go="home"', 'ภาพรวม CBE', ico('grid', 19), S.view === 'home');
     if (isAudit()) h += nav('data-go="review"', 'พื้นที่ผู้ตรวจสอบ', ico('shield', 19), S.view === 'review', q ? '<span class="count">' + q + '</span>' : '');
     h += '<div class="nav-label">ตัวชี้วัด</div>' + INDS.map(function (I) {
@@ -2239,7 +2169,7 @@ function mbItems() {
     { k: 'dash', t: 'งานของฉัน', i: 'home', a: 'data-tab="dash"', on: S.view === 'ind' && S.tab === 'dash', n: myWork(indBy(U.ind), S.month).todo },
     { k: 'plan', t: 'แผน', i: 'calendar', a: 'data-tab="plan"', on: S.view === 'ind' && S.tab === 'plan' },
     { k: 'report', t: 'รายงานผล', i: 'report', a: 'data-tab="report"', on: S.view === 'ind' && S.tab === 'report' }];
-  var q = waitAll().length;
+  var q = INDS.filter(function (I) { return wfOf(I) === 'submitted'; }).length;
   return [{ k: 'home', t: 'ภาพรวม', i: 'grid', a: 'data-go="home"', on: S.view === 'home' }]
     .concat(isAudit() ? [{ k: 'review', t: 'ตรวจสอบ', i: 'shield', a: 'data-go="review"', on: S.view === 'review', n: q }] : [])
     .concat([{ k: 'inds', t: 'ตัวชี้วัด', i: 'report', a: 'data-act="mb-sheet" data-sheet="inds"', on: S.view === 'ind' }]);
@@ -2426,7 +2356,7 @@ function render() {
   var pageKey = [S.view, S.ind, S.tab, FY, S.view === 'review' ? [S.rvMode, S.prv, S.prp, S.pff].join(',') : ''].join('|'), boxPos = pageKey === RENDER_KEY ? [].map.call(document.querySelectorAll(KEEP_SCROLL), function (e) { return [e.scrollTop, e.scrollLeft]; }) : []; var winY = pageKey === RENDER_KEY ? window.scrollY : null;
   CACHE = {}; FCACHE = {};
   var dark = applyTheme();
-  if (API && API.login) { $('#root').innerHTML = vLogin(); festAsk(); return; }
+  if (API && API.login) { $('#root').innerHTML = vLogin(); return; }
   if (API && API.pw && API.pw.must && !API.error) { $('#root').innerHTML = vPwForce(); return; }
   var denied = API && (API.error || (!U && 'บัญชีนี้ยังไม่ได้กำหนดตัวชี้วัด ติดต่อ กปม.'));
   if (API && API.retry) { // temporary server/Google problem: say so, retry once by itself, never fall back to the sign-in page silently
@@ -2569,32 +2499,9 @@ function partCard() {
 // Report-results window: reopen earlier months (e.g. a whole quarter) until a set day; cfg key "rep" = { m, to }
 function repText() {
   var r = CFG.rep, t = isoDay(new Date());
-  if (!r || !(r.m >= 0) || !r.to) return 'ปกติ: ลงผลได้เฉพาะเดือนปัจจุบัน (เดือนก่อนลงได้ถึงวันที่ 5 หรือวันทำงานแรกถัดไป)';
+  if (!r || !(r.m >= 0) || !r.to) return 'ปกติ: ลงผลได้เฉพาะเดือนปัจจุบัน (เดือนก่อนลงได้ถึงวันที่ 5)';
   if (t > r.to) return 'หมดเวลาแล้วเมื่อ ' + isoTh(r.to) + ' · กลับเป็นรอบปกติ';
   return 'เปิดให้ลงผล ' + MONTHS[r.m] + ' – ' + MONTHS[curMonth()] + ' ได้ถึง ' + isoTh(r.to);
-}
-// Monthly cycle: the deadline of every month and the extra holidays that move it
-function cycCard() {
-  var hol = CFG.hol || {}, days = Object.keys(hol).sort(), ed = FY === CUR_FY, t = isoDay(new Date()), WD = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
-  var next = MONTHS.map(function (n, m) { return m; }).filter(function (m) { return dueIso(m) >= t; })[0];
-  return '<div class="panel glass c12 cfg-card"><div class="panel-head"><div><h2>' + ico('clock', 18) + ' รอบรายงานรายเดือน</h2><p class="sub">ลงผลได้ถึงวันที่ 5 ของเดือนถัดไป ถ้าตรงกับเสาร์-อาทิตย์หรือวันหยุด เลื่อนเป็นวันทำงานแรกถัดไป</p></div></div>' +
-    '<ul class="cyc">' + MONTHS.map(function (n, m) { var d = dueIso(m), mv = d.slice(8) !== '05'; return '<li class="' + (mv ? 'mv' : '') + (m === next ? ' nx' : '') + '"><span>ผลเดือน ' + n + (m === next ? ' · รอบถัดไป' : '') + '</span><b>' + WD[new Date(d + 'T00:00:00Z').getUTCDay()] + ' ' + isoTh(d) + '</b>' + (mv ? '<small>เลื่อนเพราะติดวันหยุด</small>' : '') + '</li>'; }).join('') + '</ul>' +
-    (ed ? '<div class="cfg-dates cyc-add"><label><span class="label">เพิ่มวันหยุด</span><input class="input" type="date" id="holD"></label><label><span class="label">ชื่อวันหยุด</span><input class="input" id="holN" maxlength="80" placeholder="เช่น วันหยุดพิเศษตามมติ ครม."></label><button class="btn" data-act="hol-add">เพิ่ม</button></div>' : '') +
-    (days.length ? '<ul class="cyc-h">' + days.map(function (d) { return '<li><span>' + isoTh(d) + ' · ' + esc(hol[d]) + '</span>' + (ed ? '<button class="btn sm" data-act="hol-del" data-d="' + d + '" aria-label="ลบวันหยุด ' + isoTh(d) + '">' + ico('x', 13) + ' ลบ</button>' : '') + '</li>'; }).join('') + '</ul>' : '') +
-    '<p class="small muted" style="margin:0">' + ico('info', 13) + ' ระบบรู้จักวันหยุดราชการที่วันแน่นอนและวันชดเชยแล้ว เพิ่มเฉพาะวันหยุดอื่นที่อยู่ใกล้วันที่ 5 เช่น วันพระใหญ่ วันหยุดพิเศษ หรือวันหยุดของ กยท.</p></div>';
-}
-function holAct(act, d) {
-  if (!isAudit() || FY !== CUR_FY) return;
-  var H = Object.assign({}, CFG.hol), b4 = MONTHS.map(function (n, m) { return dueIso(m); });
-  if (act === 'hol-add') {
-    var v = $('#holD').value, n = $('#holN').value.replace(/\s+/g, ' ').trim();
-    if (!/^\d{4}-\d\d-\d\d$/.test(v)) return toast('เลือกวันที่ก่อน', 'alert');
-    H[v] = n || 'วันหยุด'; logIt('เพิ่มวันหยุดในรอบรายงาน: ' + isoTh(v) + ' ' + H[v]);
-  } else { logIt('ลบวันหยุดในรอบรายงาน: ' + isoTh(d) + ' ' + H[d]); delete H[d]; }
-  if (Object.keys(H).length) CFG.hol = H; else delete CFG.hol;
-  store('cfg' + FY, CFG);
-  var mv = MONTHS.filter(function (n, m) { return dueIso(m) !== b4[m]; });
-  toast((act === 'hol-add' ? 'เพิ่ม' : 'ลบ') + 'วันหยุดแล้ว · ' + (mv.length ? 'วันปิดรอบเดือน ' + mv.join(', ') + ' เปลี่ยน' : 'วันปิดรอบไม่เปลี่ยน'), 'check'); render();
 }
 function repCard() {
   var r = CFG.rep || {}, on = r.m >= 0 && r.to && isoDay(new Date()) <= r.to, dis = FY !== CUR_FY ? ' disabled' : '';
@@ -2618,7 +2525,7 @@ function vConfig() {
       '<p class="small muted" style="margin:0">' + ico('info', 13) + ' เว้นวันที่ว่าง = ไม่จำกัดช่วงเวลา · ผลรายเดือนลงได้ตามรอบรายงานเสมอ ไม่ขึ้นกับการตั้งค่านี้</p></div>';
   }).join('');
   return '<section class="view"><div><div class="eyebrow">ระบบ · ปีบัญชี ' + FY + '</div><h1>Config การกรอกแผน</h1><p class="lead">กำหนดการเปิด/ปิด และช่วงเวลาที่ผู้รายงานกรอกหรือแก้ไขแผนรายเดือนได้ การเปลี่ยนแปลงมีผลทันทีกับผู้รายงานทุกตัวชี้วัด และบันทึกใน Audit trail</p></div>' +
-    '<div class="grid">' + cards + cycCard() + repCard() + partCard() + festCard() + (FY === CUR_FY ? annCard() : '') + '</div></section>';
+    '<div class="grid">' + cards + repCard() + partCard() + (FY === CUR_FY ? annCard() : '') + '</div></section>';
 }
 
 /* Christmas decoration on the sign-in page: 15 ธ.ค.–7 ม.ค. (visitor's clock), no assets, decorative only */
@@ -2647,88 +2554,13 @@ function xmasCard() {
   var peek = '<div class="xm-peek" aria-hidden="true"><svg viewBox="8 8 96 84"><path d="M30 92 Q32 74 56 74 Q82 74 84 92 Z" fill="#E0263C"/>' + XM_HEAD + '<g fill="#2FA66A"><circle cx="25" cy="83" r="8"/><circle cx="88" cy="83" r="8"/></g><path d="M18 91 H32 M81 91 H95" stroke="#fff" stroke-width="7" stroke-linecap="round"/></svg></div>';
   return peek + cap + climb;
 }
-/* ===== seasonal decoration of the sign-in page: which one, on which days (visitor's clock) =====
-   Lunar dates are fixed per year here: add a year to CNY before the list runs out. กปม. can switch everything off in Config (cfg "fest") */
-var CNY = { 2027: [1, 6], 2028: [0, 26], 2029: [1, 13], 2030: [1, 3], 2031: [0, 23] }; // month from 0
-var FEST = { xmas: 'คริสต์มาส–ปีใหม่', cny: 'ตรุษจีน', songkran: 'สงกรานต์' }, FEST_ON, FEST_ASKED = false; // FEST_ON: undefined until the server says it is not switched off
-function festNow(d) {
-  if (xmasOn(d)) return 'xmas';
-  var c = CNY[d.getFullYear()];
-  if (c) { var n = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(d.getFullYear(), c[0], c[1])) / 864e5); if (n >= -5 && n <= 2) return 'cny'; }
-  return d.getMonth() === 3 && d.getDate() >= 11 && d.getDate() <= 16 ? 'songkran' : '';
-}
-function festPick() { var q = /[?&]fest=([a-z]+)/.exec(location.search); return q && FEST[q[1]] ? q[1] : festNow(new Date()); } // ?fest=cny previews a theme on the sign-in page
-function festForced() { return /[?&]fest=/.test(location.search); }
-function festParts(k) { var c = CNY[new Date().getFullYear()]; return k === 'xmas' ? [xmasSnow(), xmasCard()] : k === 'cny' ? cnyArt(festForced() || (c && new Date().getFullYear() === 2027)) : songkranArt(); }
-// The sign-in page never waits for this: it opens plain and the decoration is added when the answer comes; no answer = no decoration
-function festAsk() {
-  var k = festPick(); if (!k || FEST_ASKED || FEST_ON) return; FEST_ASKED = true;
-  fetch('/api/theme').then(function (r) { return r.ok ? r.json() : { off: true }; }).then(function (j) {
-    if (j.off) return; FEST_ON = true;
-    var m = document.querySelector('.signin'), c = document.getElementById('loginForm'); if (!m || !c) return;
-    var a = festParts(k); m.classList.add('fs-' + k); m.querySelector('.lg-shell').insertAdjacentHTML('beforebegin', a[0]); c.insertAdjacentHTML('afterbegin', a[1]);
-  }).catch(function () {});
-}
-function festRnd(i, k) { var v = Math.sin((i + 1) * k) * 43758.5; return v - Math.floor(v); }
-function festFall(n, arts) {
-  var h = '';
-  for (var i = 0; i < n; i++) { var z = festRnd(i, 3.7), d = 19 - z * 7; h += '<i style="--x:' + (festRnd(i, 12.9) * 100).toFixed(1) + '%;--s:' + (11 + z * 13).toFixed(0) + 'px;--o:' + (.5 + festRnd(i, 5.1) * .45).toFixed(2) + ';--a:' + (festRnd(i, 7.3) * 80 - 40).toFixed(0) + 'px;--d:' + d.toFixed(1) + 's;--w:-' + (festRnd(i, 9.1) * d).toFixed(1) + 's"><svg viewBox="-12 -12 24 24">' + arts[i % arts.length] + '</svg></i>'; }
-  return h;
-}
-function five(fn) { return [0, 72, 144, 216, 288].map(fn).join(''); }
-function cnyArt(goat) {
-  var han = ' text-anchor="middle" font-weight="700" fill="#B3121F" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, Noto Sans SC, sans-serif">';
-  var cloud = function (x, y, k, c, l) { return '<g transform="translate(' + x + ' ' + y + ') scale(' + k + ')"><path d="M-46 14 Q-58 14 -56 3 Q-52 -8 -40 -6 Q-36 -22 -18 -20 Q-4 -32 12 -20 Q30 -24 34 -8 Q50 -10 54 2 Q56 14 44 14 Z" fill="' + c + '"/><path d="M-40 4 Q-32 -4 -26 4 Q-24 10 -30 9 M-8 -4 Q2 -14 12 -4 Q16 6 6 6 Q1 4 4 0 M30 4 Q38 -3 43 4" fill="none" stroke="' + l + '" stroke-width="2.6" stroke-linecap="round"/></g>'; };
-  var bloom = function (b) { return '<g transform="translate(' + b[0] + ' ' + b[1] + ') scale(' + b[2] + ')">' + five(function (a) { return '<circle cy="-8" r="7" fill="' + (a % 144 ? '#FF9DB4' : '#FFB8C8') + '" transform="rotate(' + a + ')"/>'; }) + '<circle r="4" fill="#FFE08A"/>' + five(function (a) { return '<circle cy="-6" r="1.1" fill="#C9264A" transform="rotate(' + (a + 36) + ')"/>'; }) + '</g>'; };
-  var lamp = function (len, k, ch) { return '<path d="M0 -10 V' + len + '" stroke="#E9B949" stroke-width="2"/><g transform="translate(0 ' + len + ') scale(' + k + ')"><rect x="-16" width="32" height="9" rx="3" fill="#E9B949"/><ellipse cy="42" rx="46" ry="36" fill="#D8202F"/><ellipse cy="42" rx="30" ry="36" fill="#E8343F"/><ellipse cy="42" rx="12" ry="36" fill="#F2524F"/><circle cy="42" r="19" fill="#FFD36B"/><text y="51" font-size="25"' + han + ch + '</text><rect x="-16" y="75" width="32" height="9" rx="3" fill="#E9B949"/><path d="M0 84 V94 M-8 96 V128 M-4 96 V134 M0 96 V136 M4 96 V134 M8 96 V128" stroke="#FFCB52" stroke-width="2.4" stroke-linecap="round"/><circle cy="95" r="5" fill="#D8202F"/></g>'; };
-  var head = '<path d="M44 42 Q22 40 20 22 Q20 10 32 12 Q26 20 34 28 Q42 34 52 32 Z M88 42 Q110 40 112 22 Q112 10 100 12 Q106 20 98 28 Q90 34 80 32 Z" fill="#E2B04A"/><path d="M42 50 Q26 46 20 56 Q28 66 44 60 Z M90 50 Q106 46 112 56 Q104 66 88 60 Z" fill="#F3E4CE"/><path d="M40 52 Q40 32 66 32 Q92 32 92 52 Q92 84 66 88 Q40 84 40 52 Z" fill="#FFF4E3"/><path d="M42 44 Q40 30 54 32 Q56 22 68 25 Q80 22 82 32 Q92 32 90 44 Q82 50 76 43 Q68 50 60 43 Q50 50 42 44 Z" fill="#fff"/><circle cx="54" cy="58" r="3.4" fill="#2B1B2E"/><circle cx="78" cy="58" r="3.4" fill="#2B1B2E"/><circle cx="55" cy="56.8" r="1.1" fill="#fff"/><circle cx="79" cy="56.8" r="1.1" fill="#fff"/><circle cx="47" cy="66" r="4.5" fill="#FF9D9D" opacity=".6"/><circle cx="85" cy="66" r="4.5" fill="#FF9D9D" opacity=".6"/><path d="M62 69 H70 L66 73 Z" fill="#C97B72"/><path d="M66 73 Q62 78 58 75 M66 73 Q70 78 74 75" stroke="#8A4E48" stroke-width="1.8" fill="none" stroke-linecap="round"/>';
-  var body = '<path d="M48 128 V160 M62 132 V162 M78 132 V162 M90 128 V160" stroke="#F3E4CE" stroke-width="11" stroke-linecap="round"/><path d="M48 158 V163 M62 160 V165 M78 160 V165 M90 158 V163" stroke="#5A3A28" stroke-width="11" stroke-linecap="round"/><path d="M36 116 Q28 104 38 96 Q38 82 54 84 Q66 74 80 84 Q96 82 98 96 Q110 104 100 118 Q102 132 88 134 Q78 144 66 137 Q52 144 46 134 Q32 132 36 116 Z" fill="#fff"/><path d="M74 108 q6 -7 12 0 M56 122 q6 -7 12 0" fill="none" stroke="#E3D6C6" stroke-width="2.6" stroke-linecap="round"/>';
-  var gift = '<path d="M44 90 Q66 102 88 90 L90 98 Q66 111 42 98 Z" fill="#D8202F"/><circle cx="66" cy="103" r="6" fill="#FFCB52"/><g class="fs-give"><g transform="rotate(-8 30 116)"><rect x="12" y="96" width="34" height="46" rx="4" fill="#D8202F"/><path d="M12 100 Q29 118 46 100" fill="none" stroke="#FFCB52" stroke-width="2"/><circle cx="29" cy="119" r="9" fill="#FFCB52"/><text x="29" y="123.5" font-size="12"' + han + '福</text></g><circle cx="46" cy="118" r="8" fill="#FFF4E3"/></g>';
-  return ['<div class="fs-bg" aria-hidden="true">' + festFall(26, ['<path d="M0 -9 Q8 -5 5 4 Q0 10 -5 4 Q-8 -5 0 -9 Z" fill="#FFB3C4"/><path d="M0 -6 V4" stroke="#F0809B"/>']) + '<svg class="fs-corner" viewBox="0 0 330 190"><path d="M-10 26 Q70 30 130 66 Q170 88 236 84 M84 42 Q110 20 158 22 M130 66 Q138 104 182 128 M190 88 Q230 108 268 104" fill="none" stroke="#5B2B26" stroke-width="7" stroke-linecap="round"/>' +
-      [[40, 30, 1.1], [92, 42, 1], [128, 24, 1.05], [158, 22, .8], [126, 68, 1.25], [160, 84, .9], [150, 108, 1], [184, 128, 1.1], [206, 84, 1.15], [238, 84, .9], [270, 104, 1], [66, 20, .75]].map(bloom).join('') + '</svg></div>',
-    '<div class="fs-deco" aria-hidden="true">' + (goat ? '<svg class="fs-peek" viewBox="14 6 104 84">' + head + '</svg>' : '') +
-      '<svg class="fs-cap" style="top:-34px;height:74px" viewBox="0 0 454 74">' + cloud(48, 42, 1, '#FFD977', '#C98A1B') + cloud(410, 42, .95, '#FFD977', '#C98A1B') + cloud(130, 40, .8, '#FFE7A8', '#D29A2E') + cloud(326, 40, .8, '#FFE7A8', '#D29A2E') + cloud(228, 36, 1.12, '#FFD977', '#C98A1B') + '</svg>' +
-      (goat ? '<svg class="fs-side" style="right:-112px;bottom:26px;width:132px" viewBox="0 0 132 190">' + cloud(66, 172, 1.12, '#FFD977', '#C98A1B') + body + head + gift + '</svg>' : '') +
-      '<svg class="fs-side fs-lamp" style="left:-96px;top:-96px;width:110px;height:330px" viewBox="-55 0 110 330">' + lamp(96, .95, '福') + '</svg><svg class="fs-side fs-lamp r" style="right:-104px;top:-96px;width:90px;height:260px" viewBox="-45 0 90 260">' + lamp(56, .74, '春') + '</svg></div>'];
-}
-function songkranArt() {
-  var petal = '<path d="M0 -9 Q9 -4 5 5 Q0 9 -5 5 Q-9 -4 0 -9 Z" fill="#FFD43B"/><path d="M0 -5 V5" stroke="#E8A90C"/>', drop = '<path d="M0 -10 Q8 1 5 6 Q0 11 -5 6 Q-8 1 0 -10 Z" fill="#BDEBFF"/>';
-  var bunch = function (b) { // one hanging spray of golden shower flowers: x, length, scale
-    var s = '', n = Math.floor(b[1] / 9), i, dir;
-    for (i = 0; i < n; i++) for (dir = -1; dir <= 1; dir += 2) s += '<g transform="translate(' + (dir * ((1 - i / n) * 20 + 7) * (.18 + festRnd(i, 4 + dir) * .72)).toFixed(1) + ' ' + (14 + i * 9 + festRnd(i, 8 + dir) * 6).toFixed(1) + ') scale(' + (.62 + (1 - i / n) * .42).toFixed(2) + ') rotate(' + (festRnd(i, 6 + dir) * 90).toFixed(0) + ')">' + five(function (a) { return '<ellipse cy="-6" rx="4.6" ry="6.5" fill="' + (a % 144 ? '#FFD43B' : '#FFC61A') + '" transform="rotate(' + a + ')"/>'; }) + '<circle r="2.4" fill="#C98A0A"/></g>';
-    return '<g transform="translate(' + b[0] + ' 0) scale(' + b[2] + ')"><path d="M0 -10 V' + b[1] + '" stroke="#5E9B3A" stroke-width="2.5"/>' + s + '</g>';
-  };
-  var run = function (a) { var x = a[0], y = a[1], w = a[2]; return '<path d="M' + (x - w) + ' 34 C' + (x - w * .5) + ' ' + y * .55 + ' ' + (x - w * .62) + ' ' + (y - w * 2) + ' ' + (x - w * .8) + ' ' + (y - w * .9) + ' A' + w * .86 + ' ' + w * .95 + ' 0 1 0 ' + (x + w * .8) + ' ' + (y - w * .9) + ' C' + (x + w * .62) + ' ' + (y - w * 2) + ' ' + (x + w * .5) + ' ' + y * .55 + ' ' + (x + w) + ' 34 Z" fill="#38B6F6"/><ellipse cx="' + (x - w * .25) + '" cy="' + (y - w * .5) + '" rx="' + w * .2 + '" ry="' + w * .38 + '" fill="#fff" opacity=".85"/>'; };
-  var splash = function (x, y, k) { return '<g transform="translate(' + x + ' ' + y + ') scale(' + k + ')"><path d="M-34 14 Q-30 2 -40 -10 Q-22 -6 -18 4 Q-16 -14 -22 -28 Q-6 -18 -2 0 Q4 -16 16 -26 Q14 -8 16 3 Q24 -8 38 -10 Q30 2 34 14 Z" fill="#7ED6FF"/><path d="M-28 12 Q-26 2 -32 -5 M-12 6 Q-11 -8 -16 -19 M9 6 Q8 -8 12 -17" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/><g fill="#C9F1FF"><circle cx="-46" cy="-18" r="3.6"/><circle cx="-26" cy="-38" r="4"/><circle cy="-32" r="3"/><circle cx="22" cy="-38" r="4.4"/><circle cx="46" cy="-18" r="3"/></g></g>'; };
-  var head = '<path d="M70 42 Q100 26 104 56 Q102 88 76 82 Z" fill="#7F9CC4"/><path d="M74 50 Q92 40 94 58 Q92 76 78 74 Z" fill="#F2B6C6"/><path d="M34 66 Q14 66 10 44 Q8 26 14 14" fill="none" stroke="#93AFD6" stroke-width="15" stroke-linecap="round"/><path d="M4 32 h12 M4 42 h13 M8 53 h11" stroke="#7F9CC4" stroke-width="2" stroke-linecap="round"/><circle cx="56" cy="64" r="28" fill="#93AFD6"/><circle cx="46" cy="60" r="3.6" fill="#24304F"/><circle cx="47" cy="58.7" r="1.2" fill="#fff"/><circle cx="50" cy="73" r="5" fill="#FF9DB0" opacity=".65"/><path d="M34 80 Q40 88 50 84" stroke="#5E7BA6" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M36 42 Q56 30 78 44" stroke="#fff" stroke-width="9" stroke-linecap="round" fill="none"/>' +
-    [[36, 43], [46, 37], [57, 35.5], [68, 38], [78, 45]].map(function (c, i) { return '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="5.5" fill="' + (i % 2 ? '#FFD43B' : '#FF6F9F') + '"/>'; }).join('');
-  var body = '<path d="M46 118 V160 M66 122 V160 M88 122 V160 M106 118 V160" stroke="#7F9CC4" stroke-width="17" stroke-linecap="round"/><path d="M41 163 h10 M61 163 h10 M83 163 h10 M101 163 h10" stroke="#E8F0FB" stroke-width="4" stroke-linecap="round"/><ellipse cx="80" cy="108" rx="42" ry="34" fill="#93AFD6"/><path d="M118 100 Q130 108 126 124" stroke="#7F9CC4" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M52 82 Q80 70 110 86 L116 116 Q84 126 52 114 Z" fill="#E8366F"/><path d="M52 114 Q84 126 116 116 M54 92 Q82 82 112 94" stroke="#FFD43B" stroke-width="4" fill="none"/><g fill="#FFD43B"><circle cx="70" cy="102" r="4"/><circle cx="86" cy="104" r="4"/><circle cx="101" cy="104" r="4"/></g>';
-  var spray = '<g class="fs-spray"><g fill="none" stroke-linecap="round"><path d="M16 8 Q16 -70 34 -112" stroke="#C9F1FF" stroke-width="5"/><path d="M16 8 Q24 -62 66 -88" stroke="#7ED6FF" stroke-width="7"/><path d="M16 8 Q34 -40 88 -46" stroke="#7ED6FF" stroke-width="5"/></g><g fill="#D6F5FF"><circle cx="38" cy="-126" r="5"/><circle cx="52" cy="-114" r="3.5"/><circle cx="78" cy="-94" r="5"/><circle cx="84" cy="-78" r="3.5"/><circle cx="100" cy="-44" r="5"/><circle cx="58" cy="-68" r="3"/></g></g>';
-  // both wave paths repeat every quarter of the width, so sliding by half of it has no seam
-  var wave = function (c, fill, y, a) { var d = 'M0 ' + y; for (var i = 0; i < 16; i++) d += ' q50 ' + (i % 2 ? a : -a) + ' 100 0'; return '<svg class="fs-wave ' + c + '" viewBox="0 0 1600 90" preserveAspectRatio="none"><path d="' + d + ' V90 H0 Z" fill="' + fill + '" opacity=".5"/></svg>'; };
-  return ['<div class="fs-bg" aria-hidden="true">' + wave('', '#2FA8EE', 38, 26) + wave('b', '#8FDCFF', 58, 22) + festFall(28, [petal, drop, petal]) + '<svg class="fs-corner" viewBox="0 0 360 230">' +
-      [[10, 4, 20], [70, 2, 31], [130, 0, 14], [190, -2, 25], [250, -4, 12]].map(function (l) { return '<path d="M0 0 Q14 -16 40 -10 Q30 12 0 0 Z" fill="' + (l[2] % 2 ? '#3E8E4B' : '#57A85C') + '" transform="translate(' + l[0] + ' ' + l[1] + ') rotate(' + l[2] + ')"/>'; }).join('') +
-      [[30, 196, 1], [84, 112, 1], [140, 128, .95], [196, 92, .9], [246, 104, .85], [296, 60, .8]].map(bunch).join('') + '</svg></div>',
-    '<div class="fs-deco" aria-hidden="true"><svg class="fs-peek" viewBox="0 6 112 86">' + head + '</svg><svg class="fs-cap" style="top:-26px;height:92px" viewBox="0 0 454 92">' + splash(92, 22, .9) + splash(236, 20, .72) + splash(366, 22, .95) +
-      [[14, 70, 8], [40, 54, 6], [66, 46, 5], [388, 48, 5], [416, 60, 7], [441, 80, 8]].map(run).join('') + '<path d="M0 34 Q0 22 14 22 Q40 16 62 24 T118 23 T176 24 T236 22 T296 24 T352 22 T410 23 Q454 16 454 36 Q440 46 420 40 Q396 48 372 40 Q340 47 308 40 Q272 47 236 40 Q200 47 168 40 Q134 47 104 40 Q74 48 46 40 Q14 46 0 34 Z" fill="#38B6F6"/><path d="M10 28 Q36 21 60 28 T116 28 T174 28 T234 27 T294 28 T350 27 T440 28" fill="none" stroke="#D9F5FF" stroke-width="3.4" stroke-linecap="round"/></svg>' +
-      '<svg class="fs-side" style="right:-117px;bottom:14px;width:128px" viewBox="0 0 132 176">' + spray + body + head + '</svg></div>'];
-}
-function festCard() {
-  var off = !!(CFG.fest && CFG.fest.off), now = festNow(new Date()), dis = FY !== CUR_FY ? ' disabled' : '', y = new Date().getFullYear(), t = new Date(), c = [y, y + 1].map(function (v) { return CNY[v] && new Date(v, CNY[v][0], CNY[v][1]); }).filter(function (d) { return d && t < new Date(+d + 3 * 864e5); })[0];
-  var day = function (d) { return d.getDate() + ' ' + MONTHS[(d.getMonth() + 3) % 12]; };
-  return '<div class="panel glass c12 cfg-card"><div class="panel-head"><div><h2>' + ico('info', 18) + ' การตกแต่งตามเทศกาล</h2><p class="sub">หน้าเข้าสู่ระบบและการ์ดปีใหม่เปลี่ยนตามเทศกาล แล้วกลับเป็นแบบเดิมเอง</p></div>' +
-      chip({ t: off ? 'ปิดอยู่' : now ? 'กำลังแสดง: ' + FEST[now] : 'รอเทศกาล', c: off || !now ? 'mute' : 'ok', i: off ? 'lock' : now ? 'check' : 'clock' }) + '</div>' +
-    '<label class="switch"><input type="checkbox" role="switch" data-cfgf="on"' + (off ? '' : ' checked') + dis + '><span class="sw-track" aria-hidden="true"><i></i></span><span><b>แสดงการตกแต่งตามเทศกาล</b><small>ปิดเมื่อมีเหตุการณ์ที่ไม่เหมาะกับการตกแต่ง เช่น ช่วงไว้อาลัย · มีผลภายใน 1–2 นาที</small></span></label>' +
-    '<p class="small muted" style="margin:0">' + ico('clock', 13) + ' คริสต์มาส–ปีใหม่ 15 ธ.ค.–7 ม.ค.' + (c ? ' · ตรุษจีน ' + day(new Date(+c - 5 * 864e5)) + '–' + day(new Date(+c + 2 * 864e5)) + ' ' + (c.getFullYear() + 543) : '') + ' · สงกรานต์ 11–16 เม.ย.</p></div>';
-}
 function vLogin() {
-  if (!API && FEST_ON === undefined) FEST_ON = !(CFG.fest && CFG.fest.off); // mock-up: no server to ask
-  var xm = festPick(), art = xm && FEST_ON ? festParts(xm) : ['', ''];
-  return '<main class="signin' + (xm ? ' xm' : '') + (art[0] ? ' fs-' + xm : '') + '"><div class="lg-bg" aria-hidden="true"><i class="o1"></i><i class="o2"></i><i class="o3"></i><b></b></div>' + art[0] + '<div class="lg-shell">' +
+  var xm = xmasOn(new Date());
+  return '<main class="signin' + (xm ? ' xm' : '') + '"><div class="lg-bg" aria-hidden="true"><i class="o1"></i><i class="o2"></i><i class="o3"></i><b></b></div>' + (xm ? xmasSnow() : '') + '<div class="lg-shell">' +
     '<section class="lg-hero" aria-label="เกี่ยวกับระบบ"><span class="lg-pill"><i></i>กองประเมินผล · การยางแห่งประเทศไทย</span>' +
       '<h1>รายงานผล<br>Core Business Enablers<br><em>ครบ 8 ตัวชี้วัด ในที่เดียว</em></h1>' +
       '<p class="lg-sub">กรอกแผน รายงานผล แนบหลักฐาน และติดตามคะแนนตามเกณฑ์ SE-AM</p>' + heroArt() + '</section>' +
-    '<form class="lg-card" id="loginForm" novalidate>' + art[1] + '<img class="lg-card-logo" src="assets/cbe-logo.png" width="880" height="332" alt="CBE Core Business Enablers">' +
+    '<form class="lg-card" id="loginForm" novalidate>' + (xm ? xmasCard() : '') + '<img class="lg-card-logo" src="assets/cbe-logo.png" width="880" height="332" alt="CBE Core Business Enablers">' +
       '<div class="lg-brand"><p class="lg-sys">CBE Reporting System</p><p>ระบบรายงานผล Core Business Enablers</p></div><div class="lg-head"><h2>เข้าสู่ระบบ</h2></div>' +
       '<div><label class="lg-label" for="em">รหัสพนักงาน</label><div class="lg-input">' + ico('users', 19) + '<input id="em" inputmode="numeric" maxlength="4" autocomplete="username" placeholder="รหัส 4 หลัก" autofocus></div></div>' +
       '<div><label class="lg-label" for="pw">รหัสผ่าน</label><div class="lg-input">' + ico('lock', 19) + '<input id="pw" type="password" autocomplete="current-password" placeholder="••••••••">' +
@@ -2748,7 +2580,7 @@ function vOrg() {
   var m = S.month, rows = INDS.map(function (I) { return { I: I, c: indCalc(I, m), wf: WF[wfOf(I)] }; });
   var avg = sum(rows.map(function (r) { return r.c.score; })) / 8, tg = rows.filter(function (r) { return r.I.target != null; });
   var avgT = sum(tg.map(function (r) { return r.I.target; })) / tg.length, met = rows.filter(function (r) { return r.I.target != null && r.c.score >= r.I.target; }).length;
-  var queue = waitAll(), has = sum(rows.map(function (r) { return r.c.has; })), need = sum(rows.map(function (r) { return r.c.need; }));
+  var queue = rows.filter(function (r) { return wfOf(r.I) === 'submitted'; }), has = sum(rows.map(function (r) { return r.c.has; })), need = sum(rows.map(function (r) { return r.c.need; }));
   var issues = sum(rows.map(function (r) { return r.c.issues.length; })), late = sum(rows.map(function (r) { return r.c.late; }));
   var list = rows.map(function (r) {
     var f = Math.min(1, r.c.score / 5), t = r.I.target != null ? r.I.target / 5 : null, ok = r.I.target != null && r.c.score >= r.I.target;
@@ -2759,7 +2591,7 @@ function vOrg() {
   }).join('');
   var mx = '<div class="scroll-x"><div class="matrix"><span></span>' + MONTHS.map(function (mm) { return '<span class="h">' + mm + '</span>'; }).join('') +
     INDS.map(function (I) { return '<span class="rl">' + I.no + ' ' + esc(I.label) + '</span>' + MONTHS.map(function (mm, i) {
-      var st = FY !== CUR_FY ? WF.approved : i <= curMonth() ? WF[wfOf(I, i)] : NOT_YET;
+      var st = FY !== CUR_FY || i < S.month ? WF.approved : i === S.month ? WF[wfOf(I)] : NOT_YET;
       return '<span class="mc ' + st.c + '" title="' + esc(I.label) + ' ' + mm + ': ' + st.t + '">' + ico(st.i, 14) + '</span>'; }).join(''); }).join('') + '</div></div>' +
     '<div class="legend">' + Object.keys(WF).map(function (k) { return '<span class="' + WF[k].c + '">' + ico(WF[k].i, 14) + WF[k].t + '</span>'; }).join('') + '<span>' + (FY === CUR_FY ? ico(NOT_YET.i, 14) + NOT_YET.t : 'ปีบัญชี ' + FY + ' ปิดรอบแล้ว') + '</span></div>';
   var od = Math.floor((new Date() - deadline()) / 864e5);
@@ -2767,13 +2599,13 @@ function vOrg() {
     '<div class="bento"><div class="hero"><div style="position:relative;z-index:1"><div class="lbl">คะแนนเฉลี่ย 8 ตัวชี้วัด (คะแนนเป้าหมายสิ้นปี)</div><div class="big num">' + fmt(avg) + '<small>/ 5.0000</small></div><div class="meta">เป้าหมายเฉลี่ย ' + fmt(avgT) + ' · ' + (avg >= avgT ? 'สูงกว่าเป้า ' : 'ต่ำกว่าเป้า ') + fmt(Math.abs(avg - avgT)) + ' คะแนน</div>' +
       '<div class="hbar"><span style="width:' + avg / 5 * 100 + '%"></span><i style="left:' + avgT / 5 * 100 + '%"></i></div></div>' +
       '<div class="hero-side"><div><span>ตัวชี้วัดที่ถึงเป้าหมาย</span><b class="num">' + met + '<small> / 8</small></b></div><div><span>คาดว่าถึงเป้า ณ สิ้นปี</span><b class="num">' + INDS.filter(function (I) { return forecast(I, m).status === 'ok'; }).length + '<small> / 8 · เสี่ยง ' + INDS.filter(function (I) { return forecast(I, m).status === 'risk'; }).length + '</small></b></div><div><span>รอบรายงาน ' + MONTHS[m] + ' ครบกำหนด</span><b style="font-size:16px">' + thDate(deadline()) + (od > 0 ? ' · เลย ' + od + ' วัน' : '') + '</b></div></div></div>' +
-    '<div class="kpis">' + kpi('รอ กปม. ตรวจ', 'inbox', queue.length, rounds().length > 1 ? 'รายงาน (ทุกรอบ)' : 'ตัวชี้วัด', 'ส่งแล้ว ' + rows.filter(function (r) { return ['submitted', 'approved'].indexOf(wfOf(r.I)) > -1; }).length + '/8 ในรอบ ' + (FY === CUR_FY ? roundName(roundM()) : MONTHS[m])) +
+    '<div class="kpis">' + kpi('รอ กปม. ตรวจ', 'inbox', queue.length, 'ตัวชี้วัด', 'ส่งแล้ว ' + rows.filter(function (r) { return ['submitted', 'approved'].indexOf(wfOf(r.I)) > -1; }).length + '/8 ในรอบนี้') +
       kpi('หลักฐานครบ', 'folder', pct(has / need, 1), '', has + ' / ' + need + ' เอกสาร Minimum Requirement', has / need, 'ok') +
       kpi('ระดับที่ล่าช้าตามแผน', 'alert', late, 'ระดับ', 'ผลสะสมต่ำกว่าแผนสะสม') + kpi('ไม่ผ่าน Quality Gate', 'shield', issues, 'รายการ', 'ระดับที่อ้างคะแนนแต่ข้อมูลไม่ครบ') + '</div></div>' +
     '<div class="grid"><div class="panel glass c8"><div class="panel-head"><div><h2>ผลรายตัวชี้วัด</h2><p class="sub">คลิกเพื่อเปิด workspace</p></div></div>' +
       '<div class="ov-key"><span><i class="ok"></i>คะแนนเป้าหมายที่ผู้รายงานตั้งไว้ ถึงเป้าตัวชี้วัด</span><span><i></i>ยังต่ำกว่าเป้าตัวชี้วัด</span><span><i class="tg"></i>เป้าตัวชี้วัด</span><p><b>คาดการณ์สิ้นปี</b> = คะแนนที่น่าจะได้ คำนวณจากผลที่ลงแล้วเทียบกับแผนถึงเดือนที่เลือก ไม่ใช่เป้าหมาย ถ้ายังไม่ได้ลงผล ตัวเลขจะต่ำกว่าจริง</p></div>' + list + '</div>' +
       '<div class="panel glass c4"><div class="panel-head"><div><h2>' + (isAudit() ? 'รอตรวจในพื้นที่ผู้ตรวจสอบ' : 'ต่ำกว่าเป้าหมาย') + '</h2><p class="sub">' + (isAudit() ? 'ผลตรวจเบื้องต้นจากระบบ' : 'ตัวชี้วัดที่ต้องติดตาม') + '</p></div></div><div class="alist">' +
-        (isAudit() ? (queue.length ? queue.map(function (r) { var cnt = (rk(FY, r.m) === rk(FY, roundM()) ? runFor(r.I).res : precheck(r.I, r.m)).count; return '<button class="aitem" data-rv="' + r.I.code + '" data-m="' + r.m + '"><span class="ai chip info">' + ico('shield') + '</span><span><p>' + r.I.no + ' ' + esc(r.I.name) + (rounds().length > 1 ? ' · รอบ ' + roundName(r.m) : '') + '</p><span class="small"><span class="bad">ต้องแก้ไข ' + cnt.critical + '</span> · <span class="warn">ควรตรวจ ' + cnt.warning + '</span></span></span>' + ico('chev') + '</button>'; }).join('') : '<div class="empty">' + ico('check') + 'ไม่มีงานรอตรวจ</div>')
+        (isAudit() ? (queue.length ? queue.map(function (r) { var cnt = runFor(r.I).res.count; return '<button class="aitem" data-rv="' + r.I.code + '"><span class="ai chip info">' + ico('shield') + '</span><span><p>' + r.I.no + ' ' + esc(r.I.name) + '</p><span class="small"><span class="bad">ต้องแก้ไข ' + cnt.critical + '</span> · <span class="warn">ควรตรวจ ' + cnt.warning + '</span></span></span>' + ico('chev') + '</button>'; }).join('') : '<div class="empty">' + ico('check') + 'ไม่มีงานรอตรวจ</div>')
           : rows.filter(function (r) { return r.I.target != null && r.c.score < r.I.target; }).map(function (r) { return '<button class="aitem" data-ind="' + r.I.code + '"><span class="ai chip warn">' + ico('target') + '</span><span><p>' + r.I.no + ' ' + esc(r.I.name) + '</p><span class="small">' + fmt(r.c.score) + ' จากเป้า ' + fmt(r.I.target) + '</span></span>' + ico('chev') + '</button>'; }).join('') || '<div class="empty">' + ico('check') + 'ทุกตัวชี้วัดถึงเป้า</div>') + '</div></div>' +
       orgCharts(rows, m) +
       '<div class="panel glass c12"><div class="panel-head"><div><h2>สถานะการส่งรายงานรายเดือน</h2><p class="sub">ปีบัญชี ' + FY + ' · ต.ค. ' + (FY - 1) + ' – ก.ย. ' + FY + '</p></div></div>' + mx + '</div></div></section>';
@@ -2878,7 +2710,7 @@ function vReview() {
   var triaged = res.findings.filter(function (f) { return TRI[f.id]; }).length;
   return '<section class="view">' + rvModeSeg() + '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h1>พื้นที่ผู้ตรวจสอบ</h1>' +
       '<div class="meta-line"><span>รอตรวจ <b>' + waiting + '</b></span><span>ต้องแก้ไข <b class="bad">' + tot.critical + '</b></span><span>ควรตรวจ <b class="warn">' + tot.warning + '</b></span><span>อนุมัติแล้ว <b>' + rows.filter(function (r) { return r.w === 'approved'; }).length + '/8</b></span></div></div>' +
-      '<button class="btn sm" data-act="keys" aria-pressed="' + !!S.keysHelp + '"><kbd>?</kbd> คีย์ลัด</button></div>' + keys + roundBar(null) +
+      '<button class="btn sm" data-act="keys" aria-pressed="' + !!S.keysHelp + '"><kbd>?</kbd> คีย์ลัด</button></div>' + keys +
     '<div class="rv3"><nav class="pane glass" aria-label="ตัวชี้วัดที่ส่งมาตรวจ"><div class="pane-h"><b class="small muted">ตัวชี้วัด</b></div><div class="pane-b qlist">' + queue + '</div></nav>' +
       '<div class="pane glass"><div class="pane-h"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div style="min-width:0"><b>' + I.no + ' · ' + esc(I.label) + '</b> <span class="small muted">' + esc(WF[w].t) + '</span><div class="small muted">ตรวจล่าสุด ' + esc(run.at) + ' · ไม่มีประเด็นต้องแก้ ' + pct(res.ready) + ' ของระดับที่รายงาน</div></div>' +
           (FY === CUR_FY && !I.parts.every(function (p) { return isSelfRv(I.code, p.key); }) ? '<button class="btn sm" data-act="ai-run"' + (S.aiRun ? ' disabled' : '') + ' title="ให้ AI อ่านผลการดำเนินงาน หลักฐาน และผลตามแผน GAP ของระดับที่มีเนื้อหา">' + (S.aiRun ? '<span class="spin" aria-hidden="true"></span>AI ตรวจ ' + S.aiRun.done + '/' + S.aiRun.total : ico('bolt', 15) + 'AI ช่วยตรวจ') + '</button>' : '') +
@@ -3053,12 +2885,12 @@ function vInd(I) {
   else if (U.role === 'reporter') acts = ed ? '' : '<span class="chip info">' + ico('lock') + 'ล็อกระหว่างตรวจ</span>';
   else if (rvBlocked(I)) acts = chip({ t: SELF_MSG, c: 'mute', i: 'lock' });
   else if (isAudit()) acts = w === 'submitted' ? '<button class="btn danger" data-act="ask-return">' + ico('undo', 16) + 'ส่งกลับแก้ไข</button><button class="btn ok" data-wf="approved">' + ico('shield', 16) + 'อนุมัติผล</button>'
-    : w === 'approved' ? '<button class="btn" data-wf="draft">' + ico('undo', 16) + 'ปลดล็อกรอบ ' + roundName(roundM()) + '</button>' : '<span class="chip mute">' + ico('clock') + 'รอผู้รายงานส่งตรวจ</span>';
+    : w === 'approved' ? '<button class="btn" data-wf="draft">' + ico('undo', 16) + 'ปลดล็อก</button>' : '<span class="chip mute">' + ico('clock') + 'รอผู้รายงานส่งตรวจ</span>';
   var rep = U.role === 'reporter', ov = rep ? 'score' : 'dash';
   var tabs = [['dash', 'ภาพรวมตัวชี้วัด', 'grid'], ['plan', 'แผนการดำเนินงาน', 'calendar'], ['gap', 'แผนปรับปรุง GAP', 'trend'], ['report', 'รายงานผลตามเกณฑ์', 'report'], ['evidence', 'ทะเบียนหลักฐาน', 'folder']];
   var rn = retNote(I), returned = (w === 'returned' || (I.parts.length > 1 && U.role !== 'reporter')) && rn ? '<div class="return-box"><b class="bad" style="display:flex;gap:6px;align-items:center">' + ico('undo', 16) + 'กปม. ส่งกลับให้แก้ไข</b><span style="white-space:pre-line">' + esc(rn) + '</span></div>' : '';
   // Reporter home carries its own task header; other pages get a two-line header
-  if (rep && S.tab === 'dash') return '<section class="view">' + roundBar(I) + returned + vMyWork(I, c) + '</section>';
+  if (rep && S.tab === 'dash') return '<section class="view">' + returned + vMyWork(I, c) + '</section>';
   var head = '<div class="ihead glass"' + (rep ? ' style="padding-bottom:20px"' : '') + '><div class="ihead-top"><div style="min-width:0"><h1>' + esc(I.name) + '</h1>' +
     '<div class="meta-line"><span>ตัวชี้วัด <b>' + I.no + ' · ' + esc(I.label) + '</b></span><span>ผู้รับผิดชอบ <b>' + esc(I.owner) + '</b></span>' + chip(WF[w]) +
       '<span>ครบกำหนด <b>' + thDate(deadline()) + '</b>' + (od > 0 && ['draft', 'returned'].indexOf(w) > -1 ? ' <span class="chip bad">เลย ' + od + ' วัน</span>' : '') + '</span></div></div>' +
@@ -3066,7 +2898,7 @@ function vInd(I) {
       (isSplit(I) ? c.parts.map(function (p) { var tg = p.p.target; return '<div class="fact part"><span>' + p.p.key + ' · คะแนน / เป้าหมาย</span><b class="num' + (tg != null ? (p.score >= tg ? ' ok' : ' warn') : '') + '">' + fmt(p.score) + '<small> / ' + (tg != null ? fmt(tg) : '–') + '</small></b></div>'; }).join('') : '') + '</div><div class="acts">' + (S.tab === ov || S.tab === 'history' ? '<div class="seg ov-seg" role="group" aria-label="มุมมองภาพรวมตัวชี้วัด"><button data-tab="' + ov + '" aria-pressed="' + (S.tab === ov) + '">' + ico('target', 15) + 'ปีปัจจุบัน</button><button data-tab="history" aria-pressed="' + (S.tab === 'history') + '">' + ico('history', 15) + 'ผลการดำเนินงานที่ผ่านมา</button></div>' : '') + exportBtns(I) + (acts || '') + '</div></div></div>' +
     (S.returning ? '<div class="return-box"><label class="label" for="retReason" style="margin:0">เหตุผลการส่งกลับ (ผู้รายงานจะเห็นข้อความนี้)</label><textarea id="retReason" rows="2" placeholder="เช่น ระดับ 3 ของ 2.1 ยังไม่แนบรายงานการประชุมคณะกรรมการ"></textarea><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn sm" data-act="cancel-return">ยกเลิก</button><button class="btn sm primary" data-act="confirm-return">ยืนยันส่งกลับ</button></div></div>' : '') +
     returned + (rep ? '' : '<div class="tabs" role="tablist">' + tabs.map(function (t) { return '<button class="tab" role="tab" data-tab="' + t[0] + '" aria-selected="' + (S.tab === t[0] || (t[0] === 'dash' && S.tab === 'history')) + '">' + ico(t[2], 16) + t[1] + '</button>'; }).join('') + '</div>') + '</div>';
-  return '<section class="view">' + (S.tab === 'report' || !rep ? roundBar(I) : '') + head + { dash: vDash, score: vDash, plan: vPlan, report: vReport, gap: vGap, evidence: vEvidence, history: vHistory }[S.tab](I, c) + '</section>';
+  return '<section class="view">' + head + { dash: vDash, score: vDash, plan: vPlan, report: vReport, gap: vGap, evidence: vEvidence, history: vHistory }[S.tab](I, c) + '</section>';
 }
 
 /* ================= reporter home: what is left to do this round ================= */
@@ -3137,7 +2969,7 @@ function monthPanel(I) {
 }
 // "Send for review": the question asked before sending, shown on งานของฉัน and as a dialog on the report page
 function submitAsk(mw, m) {
-  return '<p style="margin:0 0 8px"><b>ส่งรายงาน' + (rk(FY, m) ? 'เดือน ' : ' ') + roundName(m) + ' ให้ กปม. ตรวจ?</b><br><span class="small muted">ผลของรอบนี้จะแก้ไขไม่ได้ จนกว่า กปม. ส่งกลับ · เดือนถัดไปรายงานต่อได้ตามปกติ</span></p>' +
+  return '<p style="margin:0 0 8px"><b>ส่งรายงานเดือน ' + MONTHS[m] + ' ให้ กปม. ตรวจ?</b><br><span class="small muted">ระหว่างตรวจจะแก้ไขไม่ได้ จนกว่า กปม. ส่งกลับ</span></p>' +
       (mw.todo ? '<div class="sc-miss"><b>' + ico('alert', 14) + ' ยังไม่พร้อม ' + mw.todo + ' จาก ' + mw.subs.length + ' ประเด็น</b><ul>' + TODO_KIND.filter(function (k) { return mw.groups[k[0]]; }).map(function (k) {
           var n = {}; mw.groups[k[0]].forEach(function (x) { n[x.s.uid] = 1; }); return '<li class="' + (k[3] === 'bad' ? 'bad' : 'warn') + '">' + Object.keys(n).length + ' ประเด็น' + k[1] + '</li>'; }).join('') + '</ul>' +
         '<button class="sc-ack' + (S.subAck ? ' on' : '') + '" data-act="submit-ack" aria-pressed="' + !!S.subAck + '">' + ico(S.subAck ? 'check' : 'square', 15) + 'ฉันตรวจรายการข้างบนแล้ว และตั้งใจส่งทั้งที่ยังไม่ครบ</button></div>' : '') +
@@ -3145,19 +2977,18 @@ function submitAsk(mw, m) {
 }
 // Button in the save bar of the report page, so reporters can send without going back to งานของฉัน
 function submitBtn(I) {
-  if (S.month > curMonth()) return '';
-  var mw = myWork(I, roundM());
+  var mw = myWork(I, S.month);
   return '<button class="btn sub-btn' + (mw.todo ? '' : ' ready') + '" data-act="submit" data-dlg="1">' + ico('send', 16) + '<span>ส่งตรวจ' + (mw.todo ? '<small>ค้าง ' + mw.todo + ' ประเด็น</small>' : '') + '</span></button>';
 }
 function submitDialog() {
-  var I = S.confirmSubmit === 'dlg' && S.view === 'ind' && indBy(S.ind); if (!I || !canEdit(I) || S.month > curMonth()) return '';
-  return '<div class="ld-scrim" data-act="cancel-submit"></div><div class="ldlg glass sub-dlg" role="dialog" aria-modal="true" aria-labelledby="sbT"><div class="ld-head">' + ico('send', 24) + '<div><h2 id="sbT">ส่งตรวจ ' + esc(userLabel().replace('ผู้รายงาน ', '')) + '</h2><p>ส่งครั้งเดียวทั้งตัวชี้วัด ไม่ต้องส่งทีละระดับ</p></div><button class="icon-btn" data-act="cancel-submit" aria-label="ปิด">' + ico('x') + '</button></div>' + submitAsk(myWork(I, roundM()), roundM()) + '</div>';
+  var I = S.confirmSubmit === 'dlg' && S.view === 'ind' && indBy(S.ind); if (!I || !canEdit(I)) return '';
+  return '<div class="ld-scrim" data-act="cancel-submit"></div><div class="ldlg glass sub-dlg" role="dialog" aria-modal="true" aria-labelledby="sbT"><div class="ld-head">' + ico('send', 24) + '<div><h2 id="sbT">ส่งตรวจ ' + esc(userLabel().replace('ผู้รายงาน ', '')) + '</h2><p>ส่งครั้งเดียวทั้งตัวชี้วัด ไม่ต้องส่งทีละระดับ</p></div><button class="icon-btn" data-act="cancel-submit" aria-label="ปิด">' + ico('x') + '</button></div>' + submitAsk(myWork(I, S.month), S.month) + '</div>';
 }
 function vMyWork(I, c) {
   var m = S.month, w = wfOf(I), ed = canEdit(I), mw = myWork(I, m), od = Math.floor((new Date() - deadline()) / 864e5);
   var who = U.part ? U.part + ' · ' + (I.parts.filter(function (p) { return p.key === U.part; })[0] || {}).name : I.label;
-  var acts = S.month > curMonth() ? chip({ t: 'ยังไม่ถึงรอบรายงาน', c: 'mute', i: 'clock' }) : !ed ? chip({ t: w === 'approved' ? 'อนุมัติแล้ว' : 'ส่งแล้ว รอ กปม. ตรวจ', c: 'info', i: 'lock' })
-    : S.confirmSubmit === true ? '<div class="submit-confirm">' + submitAsk(myWork(I, roundM()), roundM()) + '</div>'
+  var acts = !ed ? chip({ t: w === 'approved' ? 'อนุมัติแล้ว' : 'ส่งแล้ว รอ กปม. ตรวจ', c: 'info', i: 'lock' })
+    : S.confirmSubmit === true ? '<div class="submit-confirm">' + submitAsk(mw, m) + '</div>'
     : mw.next ? '<button class="btn primary" data-open="' + mw.next.s.uid + '|' + mw.next.L.level + '">ทำต่อ: ' + esc(mw.next.s.label) + ' ระดับ ' + mw.next.L.level + ico('chev', 16) + '</button><button class="btn" data-act="submit">' + ico('send', 16) + 'ส่งตรวจ</button>'
     : '<button class="btn primary" data-act="submit">' + ico('send', 16) + 'ส่งตรวจ</button>';
   var rows = TODO_KIND.filter(function (k) { return mw.groups[k[0]]; }).map(function (k) {
@@ -3170,7 +3001,7 @@ function vMyWork(I, c) {
     var r = t.subs.filter(function (s) { return !mw.bad[s.uid]; }).length;
     return '<button class="trow" data-topic="' + t.id + '"><span style="min-width:0">' + (I.parts.length > 1 ? t.part + ' ' : '') + t.no + ' · ' + esc(t.name) + '</span><span class="bar ' + (r === t.subs.length ? 'ok' : '') + '"><span style="width:' + r / t.subs.length * 100 + '%"></span></span><span class="num small" style="text-align:right">' + r + '/' + t.subs.length + '</span></button>';
   }).join('');
-  return '<div class="task glass"><div style="min-width:0"><div class="eyebrow">ตัวชี้วัด ' + I.no + ' · ' + esc(who) + '</div><h1>รายงานผล' + (rk(FY, m) ? 'เดือน ' + MONTHS[m] + ' ' + (m < 3 ? FY - 1 : FY) : roundName(m)) + ' <span class="small muted" style="font-weight:500">ปีบัญชี ' + FY + '</span></h1>' +
+  return '<div class="task glass"><div style="min-width:0"><div class="eyebrow">ตัวชี้วัด ' + I.no + ' · ' + esc(who) + '</div><h1>รายงานผลเดือน ' + MONTHS[m] + ' ' + (m < 3 ? FY - 1 : FY) + ' <span class="small muted" style="font-weight:500">ปีบัญชี ' + FY + '</span></h1>' +
       '<div class="meta-line"><span>ครบกำหนด <b>' + thDate(deadline()) + '</b></span>' + (od > 0 ? '<span class="chip bad">' + ico('clock') + 'เลยกำหนด ' + od + ' วัน</span>' : '<span>อีก <b>' + (-od) + '</b> วัน</span>') + chip(WF[w]) + '</div>' +
       '<div class="bar ' + (mw.ready === mw.subs.length ? 'ok' : '') + '"><span style="width:' + (mw.subs.length ? mw.ready / mw.subs.length * 100 : 0) + '%"></span></div>' +
       '<span class="small muted">พร้อมส่ง <b class="num" style="color:var(--ink)">' + mw.ready + '</b> จาก ' + mw.subs.length + ' ประเด็น</span></div><div class="acts">' + acts + '</div></div>' +
@@ -3720,7 +3551,7 @@ function spList(s, L, kind, ed, planMode) {
     if (items) {
       var im = itemMonths(st, items.length);
       entry = '<div class="sp-items">' + items.map(function (nm, k) {
-        var done = im.cd[k] >= 0, lockD = done && !unl && (im.cd[k] < openM() || monthShut(im.cd[k])), dm = done ? im.cd[k] : itemDoneM(st, im, k, m), nv = (st.cn && st.cn[k]) || nm;
+        var done = im.cd[k] >= 0, lockD = done && im.cd[k] < openM() && !unl, dm = done ? im.cd[k] : itemDoneM(st, im, k, m), nv = (st.cn && st.cn[k]) || nm;
         return '<div class="sp-item' + (done ? ' on' : '') + '"><span class="qi num">' + (k + 1) + '</span>' +
           (pe ? '<input class="input" data-cin="' + si + ':' + k + '" value="' + esc(nv) + '" aria-label="ชื่อขั้นตอนย่อยที่ ' + (k + 1) + '">' : '<span class="sp-itxt">' + esc(nv) + '</span>') +
           (!planMode ? '<span class="small muted">' + (im.cm[k] >= 0 ? 'กำหนดเสร็จ ' + MONTHS[im.cm[k]] : 'ไม่ได้กำหนดเดือน') + '</span>' : '') + (!planMode ? '' : '<select data-cim="' + si + ':' + k + '" aria-label="กำหนดเสร็จของขั้นตอนย่อยที่ ' + (k + 1) + '"' + (pe ? '' : ' disabled') + '><option value="-1">กำหนดเสร็จ: –</option>' + MONTHS.map(function (mm, i) { return '<option value="' + i + '"' + (im.cm[k] === i ? ' selected' : '') + '>กำหนดเสร็จ ' + mm + '</option>'; }).join('') + '</select>') +
@@ -3766,7 +3597,7 @@ function placeRes(st, total, m, pool, unl) {
     for (i = from; i <= m && d > 0; i++) { var t = Math.min(d, Math.max(0, (+(st.plan || [])[i] || 0) - r[i])); r[i] += t; d -= t; }
     if (d > 0) r[m] += d;
   } else for (i = m; i >= (unl ? 0 : from) && d < 0; i--) { var cut = Math.min(-d, r[i]); r[i] -= cut; d += cut; }
-  for (var j = m + 1, pc = cum(r, m), nc = pc; j < 12; j++) { if (j <= cur) nc = monthShut(j, unl) ? pc + old[j] : Math.max(cum(old, j), nc); r[j] = nc - pc; pc = nc; }
+  for (var j = m + 1, pc = cum(r, m), nc = pc; j < 12; j++) { if (j <= cur) nc = Math.max(cum(old, j), nc); r[j] = nc - pc; pc = nc; }
   st.result = r.map(function (v) { return Math.round(v * 100) / 100; });
 }
 // The reporter types the real running total (work not finished as planned)
@@ -3821,8 +3652,8 @@ function txBoxes(L, kind, ed) {
 var AB_NOT = /ยังไม่|ยังมิได้|ไม่ได้ดำเนิน|ไม่แล้วเสร็จ|ไม่สำเร็จ|อยู่ระหว่าง|ล่าช้า|เลื่อน(?:ไป|การ|ออก)|ไม่(?:เป็นไป|ครบ)ตามแผน/; // a false alarm only costs one click
 function abText(L, kind) { return String((kind === 'gs' ? L.gapNote : L.narrative) || '').trim(); }
 function abWhy(t, min) { return !t ? 'empty' : t.indexOf('【') >= 0 ? 'blank' : AB_NOT.test(t) ? 'not' : t.length < (min || 20) ? 'short' : ''; }
-// Last month booked from the text: the report month chosen, never a month that has only just begun (until the deadline it still reports the month before)
-function autoEnd() { var c = curMonth(); return Math.min(S.month, lastOpen() ? Math.max(Math.min(openM(), c), c - 1) : c); }
+// Last month booked from the text: the report month chosen, never a month that has only just begun (day 1–5 still reports the month before)
+function autoEnd() { var c = curMonth(); return Math.min(S.month, new Date().getDate() <= 5 ? Math.max(Math.min(openM(), c), c - 1) : c); }
 function abMan(st, m) {
   if (st.ab === 'man') return true;
   if (st.ab) return false;
@@ -3841,8 +3672,8 @@ function abApply(c, st, items, m) {
 }
 function abUndo(c, st, items) {
   var a = st.ab, from = openM(); st.ab = null; if (!a || !a.r) return;
-  if (items && a.cd) return bookItems(c, st, itemMonths(st, items.length).cd.map(function (x, k) { return x >= 0 && (x < from || monthShut(x)) ? x : a.cd[k]; }));
-  for (var i = from; i < 12; i++) if (!monthShut(i)) st.result[i] = +a.r[i] || 0;
+  if (items && a.cd) return bookItems(c, st, itemMonths(st, items.length).cd.map(function (x, k) { return x >= 0 && x < from ? x : a.cd[k]; }));
+  for (var i = from; i < 12; i++) st.result[i] = +a.r[i] || 0;
 }
 function abItems(c, st, kind) { return kind === 'st' && !st.custom ? checklist(c.s, c.L, st) : null; }
 // Called when the text is finished (field left / draft accepted). No re-render: the click that left the field must still land.
@@ -3891,26 +3722,13 @@ function abClick(q) {
 }
 // Checklist items: results are rebuilt from the months items were done in (closed months stay as booked)
 function bookItems(c, st, cd) {
-  var unl = !!UNLOCK[lvKey(c.s, c.L)], from = unl ? 0 : openM();
-  for (var i = from; i < 12; i++) if (!monthShut(i, unl)) st.result[i] = cd.filter(function (x) { return x === i; }).length;
+  var from = UNLOCK[lvKey(c.s, c.L)] ? 0 : openM();
+  for (var i = from; i < 12; i++) st.result[i] = cd.filter(function (x) { return x === i; }).length;
   st.cd = cd; st.chk = cd.map(function (x) { return x >= 0; });
 }
-// First month the reporter can book into from the round on screen: the open window, less rounds already sent; a returned round opens again
 function openM() {
-  var f = winM(), I = U && U.role === 'reporter' && FY === CUR_FY && indBy(U.ind); if (!I) return f;
-  if (wfOf(I, roundM()) === 'returned') { var a = roundEnd(S.month); while (a > 0 && rk(FY, a - 1) === rk(FY, a)) a--; return Math.min(f, a); }
-  for (var i = f, c = curMonth(); i <= c; i++) if (/^(submitted|approved)$/.test(wfOf(I, i))) f = i + 1;
-  return f;
-}
-// Results of month i may not change (same rule as monthShut in _worker.js); unl = กปม. unlocked the level
-function monthShut(i, unl) {
-  if (unl) return false;
-  var I = U && indBy(U.ind), w = I ? wfOf(I, i) : 'draft';
-  return w === 'returned' ? false : w !== 'draft' || i < winM();
-}
-function winM() {
   if (API && typeof API.openFrom === 'number') return API.openFrom;
-  var base = lastOpen() ? Math.max(0, curMonth() - 1) : curMonth(), r = CFG.rep;
+  var base = new Date().getDate() <= 5 ? Math.max(0, curMonth() - 1) : curMonth(), r = CFG.rep;
   return r && r.m >= 0 && r.to && isoDay(new Date()) <= r.to ? Math.min(base, r.m) : base;
 }
 // Months a reporter may book results into: the open months up to now (normally just the current report month)
@@ -4315,7 +4133,7 @@ var NY_SEEN = false;
 function nyAsk() {
   if (NY_SEEN) return; NY_SEEN = true;
   var d = new Date(), force = /[?&]greet=1\b/.test(location.search), key = 'cbe:ny' + nyYear(d) + ':' + ((API && API.me && API.me.id) || U.role);
-  if (!force) { if (!nyOn(d) || (CFG.fest && CFG.fest.off)) return; try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) { return; } } // storage blocked: stay quiet instead of showing it on every load
+  if (!force) { if (!nyOn(d)) return; try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) { return; } } // storage blocked: stay quiet instead of showing it on every load
   nyOpen(nyName(API && API.me ? API.me.name : ''), nyYear(d));
 }
 function nyPara(x, y, k) { // rubber tree: tapping cut and latex cup
@@ -4424,7 +4242,6 @@ document.addEventListener('click', function (e) {
   if (d.act === 'pw-open') { S.pwDlg = true; closeUmenu(); S.sheet = null; render(); var f = $('#pcur'); if (f) f.focus(); return; }
   if (d.act === 'pw-close') { S.pwDlg = false; return render(); }
   if (d.act === 'pw-reset') return pwReset();
-  if (d.act === 'hol-add' || d.act === 'hol-del') return holAct(d.act, d.d);
   if (d.act && /^line-/.test(d.act)) return lineAct(d.act);
   if (d.act === 'mb-sheet') { S.sheet = S.sheet === d.sheet ? null : d.sheet; return render(); }
   if (d.act === 'mb-close') { S.sheet = null; return render(); }
@@ -4444,9 +4261,8 @@ document.addEventListener('click', function (e) {
   if (d.act === 'open-nav') return document.body.classList.add('nav-open');
   if (d.act === 'close-nav') return document.body.classList.remove('nav-open');
   if (d.act === 'theme') { S.theme = applyTheme() ? 'light' : 'dark'; store('theme', S.theme); return render(); }
-  if (d.go) { if (d.go === 'review' && FY === CUR_FY) { var wq = waitAll(); if (wq.length && !wq.some(function (x) { return x.m === roundM(); })) setMonth(wq[0].m); } S.view = d.go; S.ind = null; document.body.classList.remove('nav-open'); render(); return window.scrollTo(0, 0); }
-  if (d.rv) { if (d.m != null && rk(FY, +d.m) !== rk(FY, roundM())) setMonth(+d.m); return openRv(d.rv); }
-  if (d.round != null) { setMonth(+d.round); return render(); }
+  if (d.go) { S.view = d.go; S.ind = null; document.body.classList.remove('nav-open'); render(); return window.scrollTo(0, 0); }
+  if (d.rv) return openRv(d.rv);
   if (d.rvmode) { S.rvMode = d.rvmode; return render(); }
   if (d.prv) { S.prv = d.prv; S.pfl = null; return render(); }
   if (d.prp) { S.prp = d.prp; S.pfl = null; return render(); }
@@ -4482,12 +4298,12 @@ document.addEventListener('click', function (e) {
     var I3 = indBy(S.rv), cf = confirmed(I3);
     var on3 = actKeys(I3, 'submitted').map(function (k) { return k.split('|')[1]; }), cf3 = cf.filter(function (f) { return I3.parts.length < 2 || on3.indexOf(f.s.part) > -1; });
     var pt3 = setWf(I3, 'submitted', 'returned', 'ข้อค้นพบที่ กปม. ยืนยัน ' + cf3.length + ' รายการ:\n' + cf3.map(function (f) { return '• ' + f.s.label + (f.L ? ' ระดับ ' + f.L.level : '') + ' – ' + RULES[f.r].t + ' (' + f.detail + ')' + (TRI_NOTE[f.id] ? '\n   กปม.: ' + TRI_NOTE[f.id] : ''); }).join('\n'));
-    logIt('ส่งกลับ ' + I3.label + ' รอบ ' + roundName(roundM()) + (I3.parts.length > 1 ? ' (' + pt3 + ')' : '') + ' พร้อมข้อค้นพบ ' + cf3.length + ' รายการ'); render(); return toast('ส่งกลับ ' + I3.label + ' พร้อมข้อค้นพบแล้ว', 'undo');
+    logIt('ส่งกลับ ' + I3.label + (I3.parts.length > 1 ? ' (' + pt3 + ')' : '') + ' พร้อมข้อค้นพบ ' + cf3.length + ' รายการ'); render(); return toast('ส่งกลับ ' + I3.label + ' พร้อมข้อค้นพบแล้ว', 'undo');
   }
   if (d.act === 'approve-rv' || d.act === 'force-approve') {
     var I4 = indBy(S.rv);
     if (d.act === 'approve-rv' && confirmed(I4).some(function (f) { return f.sev === 'critical'; })) { S.approveWarn = true; return render(); }
-    S.approveWarn = false; var pt4 = setWf(I4, 'submitted', 'approved'); logIt('อนุมัติผล ' + I4.label + ' รอบ ' + roundName(roundM()) + (I4.parts.length > 1 ? ' (' + pt4 + ')' : '')); render(); return toast('อนุมัติผล ' + I4.label + ' แล้ว');
+    S.approveWarn = false; var pt4 = setWf(I4, 'submitted', 'approved'); logIt('อนุมัติผล ' + I4.label + (I4.parts.length > 1 ? ' (' + pt4 + ')' : '')); render(); return toast('อนุมัติผล ' + I4.label + ' แล้ว');
   }
   if (d.act === 'cancel-approve') { S.approveWarn = false; return render(); }
   if (d.ind) return openInd(d.ind);
@@ -4553,14 +4369,13 @@ document.addEventListener('click', function (e) {
   if (d.act === 'cancel-submit') { S.confirmSubmit = false; S.subAck = false; return render(); }
   if (d.act === 'submit-ack') { S.subAck = !S.subAck; return render(); }
   if (d.act === 'submit') {
-    if (S.month > curMonth()) return;
     if (!d.confirm) { S.confirmSubmit = d.dlg ? 'dlg' : true; S.subAck = false; return render(); }
-    if (myWork(indBy(S.ind), roundM()).todo && !S.subAck) return render();
+    if (myWork(indBy(S.ind), S.month).todo && !S.subAck) return render();
     S.confirmSubmit = false; S.subAck = false;
-    var I2 = indBy(S.ind), n = myWork(I2, roundM()).todo;
-    var k2 = wfKey(I2, U.part), k0 = k2.replace(/@\d+$/, '');
-    Object.keys(UNLOCK).forEach(function (k) { if (k.indexOf(k0 + '|') === 0) delete UNLOCK[k]; }); store('unlock' + FY, UNLOCK);
-    WFS[k2] = 'submitted'; WF_NOTE[k2 + ':sent'] = thDate(new Date()) + ' ' + new Date().toTimeString().slice(0, 5); store('wfnote' + FY, WF_NOTE); delete RUNS[I2.code]; store('wf' + FY, WFS); logIt('ส่งรายงาน ' + (k0 === I2.code ? I2.code : U.part) + ' รอบ ' + roundName(roundM()) + ' ให้ กปม. ตรวจ' + (n ? ' (ยังไม่พร้อม ' + n + ' ประเด็น)' : '')); render();
+    var I2 = indBy(S.ind), n = myWork(I2, S.month).todo;
+    var k2 = wfKey(I2, U.part);
+    Object.keys(UNLOCK).forEach(function (k) { if (k.indexOf(k2 + '|') === 0) delete UNLOCK[k]; }); store('unlock' + FY, UNLOCK);
+    WFS[k2] = 'submitted'; WF_NOTE[k2 + ':sent'] = thDate(new Date()) + ' ' + new Date().toTimeString().slice(0, 5); store('wfnote' + FY, WF_NOTE); delete RUNS[I2.code]; store('wf' + FY, WFS); logIt('ส่งรายงาน ' + (k2 === I2.code ? I2.code : U.part) + ' ให้ กปม. ตรวจ' + (n ? ' (ยังไม่พร้อม ' + n + ' ประเด็น)' : '')); render();
     return toast(n ? 'ส่งตรวจแล้ว · ยังไม่พร้อม ' + n + ' ประเด็น' : 'ส่งตรวจแล้ว · ล็อกการแก้ไขระหว่างตรวจ', n ? 'alert' : 'send');
   }
   if (d.act === 'ask-return') { S.returning = true; render(); var r = $('#retReason'); if (r) r.focus(); return; }
@@ -4568,9 +4383,9 @@ document.addEventListener('click', function (e) {
   if (d.act === 'confirm-return') {
     var why = ($('#retReason') || {}).value || '';
     if (!why.trim()) { $('#retReason').focus(); return toast('กรุณาระบุเหตุผลการส่งกลับ', 'alert'); }
-    var I5 = indBy(S.ind), pt5 = setWf(I5, 'submitted', 'returned', why.trim()); S.returning = false; logIt('ส่งกลับ ' + S.ind + ' รอบ ' + roundName(roundM()) + (I5.parts.length > 1 ? ' (' + pt5 + ')' : '') + ': ' + why.trim()); render(); return toast('ส่งกลับ ' + S.ind + ' ให้ผู้รายงานแก้ไขแล้ว', 'undo');
+    var I5 = indBy(S.ind), pt5 = setWf(I5, 'submitted', 'returned', why.trim()); S.returning = false; logIt('ส่งกลับ ' + S.ind + (I5.parts.length > 1 ? ' (' + pt5 + ')' : '') + ': ' + why.trim()); render(); return toast('ส่งกลับ ' + S.ind + ' ให้ผู้รายงานแก้ไขแล้ว', 'undo');
   }
-  if (d.wf) { var I6 = indBy(S.ind), pt6 = d.wf === 'draft' && roundM() < winM() ? setWf(I6, 'approved', 'returned', 'กปม. ปลดล็อกให้แก้ไขรอบ ' + roundName(roundM()) + ' แล้วส่งใหม่') : setWf(I6, d.wf === 'approved' ? 'submitted' : 'approved', d.wf); logIt((d.wf === 'approved' ? 'อนุมัติผล ' : 'ปลดล็อก ') + S.ind + ' รอบ ' + roundName(roundM()) + (I6.parts.length > 1 ? ' (' + pt6 + ')' : '')); render(); return toast(d.wf === 'approved' ? 'อนุมัติผล ' + S.ind + ' แล้ว' : 'ปลดล็อก ' + S.ind + ' แล้ว'); }
+  if (d.wf) { var I6 = indBy(S.ind), pt6 = setWf(I6, d.wf === 'approved' ? 'submitted' : 'approved', d.wf); logIt((d.wf === 'approved' ? 'อนุมัติผล ' : 'ปลดล็อก ') + S.ind + (I6.parts.length > 1 ? ' (' + pt6 + ')' : '')); render(); return toast(d.wf === 'approved' ? 'อนุมัติผล ' + S.ind + ' แล้ว' : 'ปลดล็อก ' + S.ind + ' แล้ว'); }
   if (d.act && d.act.indexOf('aiw-') === 0) {
     var cw = curLv(), kw = lvKey(cw.s, cw.L), w0 = S.aiw && S.aiw.k === kw ? S.aiw : null;
     if (d.act === 'aiw-close') { S.aiw = null; return render(); }
@@ -4691,12 +4506,6 @@ document.addEventListener('change', function (e) {
     store('cfg' + FY, CFG); logIt((t.checked ? 'เปิด' : 'ปิด') + 'การกรอก' + WIN_DEF[q4[1]][0] + ' เฉพาะแบบฟอร์ม ' + q4[0] + ' (กรณีพิเศษ)');
     toast((t.checked ? 'เปิด' : 'ปิด') + WIN_DEF[q4[1]][0] + ' ให้ ' + q4[0] + ' แล้ว · ไม่แจ้งเตือน LINE', t.checked ? 'check' : 'lock'); return render();
   }
-  if (d.cfgf) {
-    if (!isAudit() || FY !== CUR_FY) return render();
-    if (t.checked) delete CFG.fest; else CFG.fest = { off: true };
-    store('cfg' + FY, CFG); logIt((t.checked ? 'เปิด' : 'ปิด') + 'การตกแต่งตามเทศกาล');
-    toast((t.checked ? 'เปิด' : 'ปิด') + 'การตกแต่งตามเทศกาลแล้ว', t.checked ? 'check' : 'lock'); return render();
-  }
   if (d.cfgr) {
     if (!isAudit() || FY !== CUR_FY) return render();
     var R = CFG.rep = Object.assign({}, CFG.rep);
@@ -4721,7 +4530,7 @@ document.addEventListener('change', function (e) {
     if (go && !(op.length ? op : tk).some(function (x) { return x.s === curSub(It); })) { S.sub = It.subs.indexOf(go.s); S.level = go.s.levels.indexOf(go.L); S.step = null; }
     render(); var ts = $('#tmSel'); if (ts) ts.focus(); return;
   }
-  if (t.id === 'month') { setMonth(+t.value); return render(); }
+  if (t.id === 'month') { S.month = +t.value; RUNS = {}; return render(); }
   if (d.file != null) { addFiles(+d.file, t.files); return; }
   if (t.id === 'ruleSel') { S.rule = t.value; S.fid = null; return render(); }
   if (t.id === 'partSel') { S.rpart = t.value; S.fid = null; return render(); }

@@ -2,7 +2,6 @@
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 const ctx = vm.createContext({ console, Response, Request, URL, URLSearchParams, crypto, TextEncoder, TextDecoder, atob, btoa });
 vm.runInContext(fs.readFileSync(require('path').join(__dirname, '..', '..', 'mockup', '_worker.js'), 'utf8').replace('export default {', 'var __default = {'), ctx);
-vm.runInContext("bkk = () => new Date('2026-12-23T03:00:00Z');", ctx); // inside the FY 2570 quarter-1 round
 const sm = { id: '1003', role: 'reporter', ind: 'SCM', part: 'SM' }, cm = { id: '1002', role: 'reporter', ind: 'SCM', part: 'CM' }, dt = { id: '1001', role: 'reporter', ind: 'DT', part: '' };
 const aud = { id: '1010', role: 'audit', self: ['DT'] };
 const st = wf => ({ patch: {}, wf, wfnote: {}, tri: {}, trinote: {}, unlock: {}, cfg: {}, ai: {} });
