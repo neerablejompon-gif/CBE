@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="cbe-build" content="2026-12-23.5">
+<meta name="cbe-build" content="2026-12-26.1">
 <title>CBE Report Platform</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
@@ -245,6 +245,10 @@ h3 { font-size: 15px; margin: 0; font-weight: 600; display: flex; align-items: c
 .bar.ok > span { background: linear-gradient(90deg, #4FD9A8, var(--ok)); }
 .bar.bad > span { background: linear-gradient(90deg, #FF94A5, var(--bad)); }
 .bullet-wrap { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ov-key { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--ink-3); margin: 0 0 12px; }
+.ov-key span { display: inline-flex; align-items: center; gap: 7px; } .ov-key i { width: 18px; height: 8px; border-radius: 99px; background: var(--primary); } .ov-key i.ok { background: var(--ok); } .ov-key i.tg { width: 3px; height: 14px; border-radius: 1px; background: var(--ink); }
+.ov-key p { flex-basis: 100%; margin: 0; }
+.pf-item.back { background: var(--primary-soft); box-shadow: inset 3px 0 0 var(--primary); }
 .bullet { display: block; position: relative; height: 10px; border-radius: 99px; background: var(--mute-bg); }
 .bullet > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, #6E9BFF, var(--primary)); }
 .bullet > span.ok { background: linear-gradient(90deg, #4FD9A8, var(--ok)); }
@@ -771,7 +775,7 @@ input.sr:focus-visible + .attach { outline: 2px solid var(--primary); outline-of
   .hero { grid-template-columns: minmax(0, 1fr); padding: 22px; }
   .hero .big { font-size: 46px; }
   .irow { grid-template-columns: 40px minmax(0, 1fr) 84px; }
-  .irow .bullet-wrap, .irow .st { display: none; }
+  .irow .bullet-wrap, .irow .st, .ov-key { display: none; }
   .gapcards { grid-template-columns: minmax(0, 1fr); }
   .levels { grid-template-columns: repeat(5, minmax(92px, 1fr)); overflow-x: auto; }
   .login-card { grid-template-columns: minmax(0, 1fr); }
@@ -2346,6 +2350,7 @@ function lineAct(act) {
 }
 function closeUmenu() { var m = document.querySelector('.umenu.open'); if (m) { m.classList.remove('open'); m.querySelector('.ubtn').setAttribute('aria-expanded', 'false'); } }
 function render() {
+  if (S.pfBack && (S.view !== 'ind' || (S.tab !== 'plan' && S.tab !== 'gap') || !S.pl)) S.pfBack = null; // left the plan another way
   var dwb = document.querySelector('.drawer .pe-panel'), dwTop = dwb ? dwb.scrollTop : 0;
   // Inner scroll boxes (plan/GAP tables, wide tables) keep their position while the same page re-renders
   var pageKey = [S.view, S.ind, S.tab, FY, S.view === 'review' ? [S.rvMode, S.prv, S.prp, S.pff].join(',') : ''].join('|'), boxPos = pageKey === RENDER_KEY ? [].map.call(document.querySelectorAll(KEEP_SCROLL), function (e) { return [e.scrollTop, e.scrollLeft]; }) : []; var winY = pageKey === RENDER_KEY ? window.scrollY : null;
@@ -2582,7 +2587,7 @@ function vOrg() {
     return '<button class="irow" data-ind="' + r.I.code + '"><span class="ino">' + r.I.no + '</span><span style="min-width:0"><b>' + esc(r.I.name) + '</b><span class="small muted">' + esc(r.I.label) + ' · ' + esc(r.I.owner) + '</span>' +
       (r.c.parts.length > 1 ? '<span class="part-split">' + r.c.parts.map(function (p) { return '<span>' + p.p.key + ' ' + fmt(p.score) + (isSplit(r.I) && p.p.target != null ? ' · เป้า ' + fmt(p.p.target) : '') + '</span>'; }).join('') + '</span>' : '') + '</span>' +
       '<span class="bullet-wrap"><span class="bullet" role="img" aria-label="คะแนน ' + fmt(r.c.score) + ' เป้าหมาย ' + fmt(r.I.target) + '"><span class="' + (ok ? 'ok' : '') + '" style="width:' + f * 100 + '%"></span>' + (t != null ? '<i style="left:calc(' + t * 100 + '% - 1px)"></i>' : '') + '</span><span class="small muted">คาดการณ์สิ้นปี <b class="num" style="color:var(--ink)">' + fmt(forecast(r.I, m).likely) + '</b>' + (forecast(r.I, m).status ? ' · <span class="' + FSTAT[forecast(r.I, m).status].c + '">' + FSTAT[forecast(r.I, m).status].t + '</span>' : '') + ' · หลักฐาน ' + pct(r.c.evid) + '</span></span>' +
-      '<span class="score num">' + fmt(r.c.score) + '<small>เป้า ' + fmt(r.I.target) + '</small></span><span class="st">' + chip(r.wf) + '</span></button>';
+      '<span class="score num">' + fmt(r.c.score) + '<small>ตั้งไว้ · เป้า ' + fmt(r.I.target) + '</small></span><span class="st">' + chip(r.wf) + '</span></button>';
   }).join('');
   var mx = '<div class="scroll-x"><div class="matrix"><span></span>' + MONTHS.map(function (mm) { return '<span class="h">' + mm + '</span>'; }).join('') +
     INDS.map(function (I) { return '<span class="rl">' + I.no + ' ' + esc(I.label) + '</span>' + MONTHS.map(function (mm, i) {
@@ -2597,7 +2602,8 @@ function vOrg() {
     '<div class="kpis">' + kpi('รอ กปม. ตรวจ', 'inbox', queue.length, 'ตัวชี้วัด', 'ส่งแล้ว ' + rows.filter(function (r) { return ['submitted', 'approved'].indexOf(wfOf(r.I)) > -1; }).length + '/8 ในรอบนี้') +
       kpi('หลักฐานครบ', 'folder', pct(has / need, 1), '', has + ' / ' + need + ' เอกสาร Minimum Requirement', has / need, 'ok') +
       kpi('ระดับที่ล่าช้าตามแผน', 'alert', late, 'ระดับ', 'ผลสะสมต่ำกว่าแผนสะสม') + kpi('ไม่ผ่าน Quality Gate', 'shield', issues, 'รายการ', 'ระดับที่อ้างคะแนนแต่ข้อมูลไม่ครบ') + '</div></div>' +
-    '<div class="grid"><div class="panel glass c8"><div class="panel-head"><div><h2>ผลรายตัวชี้วัด</h2><p class="sub">แถบ = คะแนนจาก 5 · ขีดดำ = เป้าหมาย · คลิกเพื่อเปิด workspace</p></div></div>' + list + '</div>' +
+    '<div class="grid"><div class="panel glass c8"><div class="panel-head"><div><h2>ผลรายตัวชี้วัด</h2><p class="sub">คลิกเพื่อเปิด workspace</p></div></div>' +
+      '<div class="ov-key"><span><i class="ok"></i>คะแนนเป้าหมายที่ผู้รายงานตั้งไว้ ถึงเป้าตัวชี้วัด</span><span><i></i>ยังต่ำกว่าเป้าตัวชี้วัด</span><span><i class="tg"></i>เป้าตัวชี้วัด</span><p><b>คาดการณ์สิ้นปี</b> = คะแนนที่น่าจะได้ คำนวณจากผลที่ลงแล้วเทียบกับแผนถึงเดือนที่เลือก ไม่ใช่เป้าหมาย ถ้ายังไม่ได้ลงผล ตัวเลขจะต่ำกว่าจริง</p></div>' + list + '</div>' +
       '<div class="panel glass c4"><div class="panel-head"><div><h2>' + (isAudit() ? 'รอตรวจในพื้นที่ผู้ตรวจสอบ' : 'ต่ำกว่าเป้าหมาย') + '</h2><p class="sub">' + (isAudit() ? 'ผลตรวจเบื้องต้นจากระบบ' : 'ตัวชี้วัดที่ต้องติดตาม') + '</p></div></div><div class="alist">' +
         (isAudit() ? (queue.length ? queue.map(function (r) { var cnt = runFor(r.I).res.count; return '<button class="aitem" data-rv="' + r.I.code + '"><span class="ai chip info">' + ico('shield') + '</span><span><p>' + r.I.no + ' ' + esc(r.I.name) + '</p><span class="small"><span class="bad">ต้องแก้ไข ' + cnt.critical + '</span> · <span class="warn">ควรตรวจ ' + cnt.warning + '</span></span></span>' + ico('chev') + '</button>'; }).join('') : '<div class="empty">' + ico('check') + 'ไม่มีงานรอตรวจ</div>')
           : rows.filter(function (r) { return r.I.target != null && r.c.score < r.I.target; }).map(function (r) { return '<button class="aitem" data-ind="' + r.I.code + '"><span class="ai chip warn">' + ico('target') + '</span><span><p>' + r.I.no + ' ' + esc(r.I.name) + '</p><span class="small">' + fmt(r.c.score) + ' จากเป้า ' + fmt(r.I.target) + '</span></span>' + ico('chev') + '</button>'; }).join('') || '<div class="empty">' + ico('check') + 'ทุกตัวชี้วัดถึงเป้า</div>') + '</div></div>' +
@@ -2842,7 +2848,7 @@ function pfBox(s, L, kind) {
   var x = pfSeen(pfKey(s, L)); if (!x) return '';
   var t = kind === 'gs' ? x.g : x.p, o = kind === 'gs' ? x.p : x.g; if (!t && !o) return '';
   return '<div class="pf-box"><b>' + ico('shield', 15) + ' ข้อเสนอแนะจาก กปม.' + (isAudit() && !(PFS[pfPart(pfKey(s, L))] && x.at <= PFS[pfPart(pfKey(s, L))].at) ? ' <span class="small warn">(ร่าง ยังไม่ส่ง)</span>' : '') + '</b>' +
-    (t ? '<p>' + esc(t) + '</p>' : '') + (o ? '<p class="small muted">' + (kind === 'gs' ? 'ต่อแผนการดำเนินงาน: ' : 'ต่อแผนปรับปรุง GAP: ') + esc(o) + '</p>' : '') + '</div>';
+    (t ? '<p>' + esc(t) + '</p>' : '') + (o ? '<p class="small muted">' + (kind === 'gs' ? 'ต่อแผนการดำเนินงาน: ' : 'ต่อแผนปรับปรุง GAP: ') + esc(o) + '</p>' + (S.pl ? '<button class="linkbtn" data-tab="' + (kind === 'gs' ? 'plan' : 'gap') + '" data-pick="' + esc(s.uid) + '|' + L.level + '">' + ico('edit', 12) + (kind === 'gs' ? 'เปิดแผนการดำเนินงานของระดับนี้' : 'เปิดแผนปรับปรุง GAP ของระดับนี้') + '</button>' : '') : '') + '</div>';
 }
 function pfMine(I) {
   var out = []; I.subs.forEach(function (s) { if (U.part && s.part !== U.part) return; s.levels.forEach(function (L) { var x = pfSeen(pfKey(s, L)); if (x && (x.p || x.g)) out.push({ s: s, L: L, x: x }); }); });
@@ -2924,10 +2930,17 @@ function myWork(I, m) {
   });
   return { subs: subs, ready: ready, groups: groups, next: next, bad: bad, todo: subs.length - ready };
 }
+// Closing a plan opened from the suggestions list goes back to the same row of that list
+function pfReturn() {
+  var b = S.pfBack; S.pfBack = null; S.pl = null; S.delStep = null; S.tab = 'dash'; render(); window.scrollTo(0, b.y);
+  var el = [].filter.call(document.querySelectorAll('.pf-item'), function (x) { return x.dataset.pick === b.k; })[0]; if (!el) return;
+  var r = el.getBoundingClientRect(); if (r.top < 80 || r.bottom > window.innerHeight) el.scrollIntoView({ block: 'center' });
+  el.classList.add('back'); el.focus({ preventScroll: true });
+}
 function pfPanel(I) {
   var it = pfMine(I); if (!it.length) return '';
-  return '<div class="panel glass pf-panel"><div class="panel-head"><div><h2>' + ico('shield', 18) + ' ข้อเสนอแนะต่อแผนจาก กปม.</h2><p class="sub">' + it.length + ' ระดับ · กดเพื่อเปิดแผนของระดับนั้น</p></div></div>' + it.map(function (o) {
-    return '<button class="pf-item" data-tab="' + (o.x.p ? 'plan' : 'gap') + '" data-pick="' + esc(o.s.uid) + '|' + o.L.level + '"><span class="code">' + esc(o.s.label) + ' ระดับ ' + o.L.level + '</span><span>' + (o.x.p ? '<b>แผน:</b> ' + esc(o.x.p) : '') + (o.x.p && o.x.g ? '<br>' : '') + (o.x.g ? '<b>GAP:</b> ' + esc(o.x.g) : '') + '</span></button>';
+  return '<div class="panel glass pf-panel"><div class="panel-head"><div><h2>' + ico('shield', 18) + ' ข้อเสนอแนะต่อแผนจาก กปม.</h2><p class="sub">' + it.length + ' ระดับ · กดเพื่อเปิดแผนของระดับนั้น ปิดแล้วกลับมาที่รายการเดิม</p></div></div>' + it.map(function (o) {
+    return '<button class="pf-item" data-pfi="1" data-tab="' + (o.x.p ? 'plan' : 'gap') + '" data-pick="' + esc(o.s.uid) + '|' + o.L.level + '"><span class="code">' + esc(o.s.label) + ' ระดับ ' + o.L.level + '</span><span>' + (o.x.p ? '<b>แผน:</b> ' + esc(o.x.p) : '') + (o.x.p && o.x.g ? '<br>' : '') + (o.x.g ? '<b>GAP:</b> ' + esc(o.x.g) : '') + '</span></button>';
   }).join('') + '</div>';
 }
 /* Work planned for one month: criteria steps and GAP steps with a plan in month i. S.tm = month filter, shared by งานของฉัน and the report page (null = every month) */
@@ -3481,7 +3494,7 @@ function planEditor(I, kind) {
       '<input class="input num" id="kid-' + esc(k.code) + '" data-kid="' + esc(k.code) + '" aria-label="คะแนนเป้าหมาย ' + esc(k.code) + '" type="number" min="0" max="5" step="0.0001" inputmode="decimal" placeholder="0.0000" value="' + (k.self != null ? k.self : '') + '"' + (ed ? '' : ' disabled') + '></label>'; }).join('') + '</div>' +
     (c.s.legacy ? '<p class="small warn" style="grid-column:1/-1;margin:0">' + ico('info', 13) + ' ตอนนี้ใช้คะแนนเดิมที่กรอกทั้งประเด็นไว้ (' + fmt(c.s.self) + ') จนกว่าจะกรอกรายข้อย่อย</p>' : '<code class="tg-f">' + esc(c.s.label) + ' = ' + kidsFormula(c.s) + '</code>') + '</div>';
   return '<div class="panel glass pe-panel" id="pe-panel"><div class="panel-head"><div style="min-width:0"><div class="pe-eye"><span class="code">' + esc(c.s.label) + '</span><b>ระดับ ' + c.L.level + '</b>' + (kind === 'gs' ? '<span class="sp-tag own">แผนปรับปรุง GAP</span>' : '<span class="sp-tag form">แผนการดำเนินงาน</span>') + '</div><h3 style="margin:4px 0 0">' + esc(c.s.name) + '</h3></div>' +
-      '<div class="toolbar"><button class="btn sm" data-open="' + c.s.uid + '|' + c.L.level + '">' + ico('report', 15) + 'ไปหน้ารายงานผล</button><button class="icon-btn" data-pick="" aria-label="ปิดตัวแก้ไขแผน">' + ico('x') + '</button></div></div>' +
+      '<div class="toolbar"><button class="btn sm" data-open="' + c.s.uid + '|' + c.L.level + '">' + ico('report', 15) + 'ไปหน้ารายงานผล</button>' + (S.pfBack ? '<button class="btn sm" data-pick="">' + ico('shield', 15) + 'กลับไปรายการข้อเสนอแนะ</button>' : '') + '<button class="icon-btn" data-pick="" aria-label="ปิดตัวแก้ไขแผน">' + ico('x') + '</button></div></div>' +
     pfBox(c.s, c.L, kind) + tgt + (kind === 'gs' ? gapBox(c.L) + '<label class="label" for="ac">แนวทางปรับปรุง / กิจกรรม</label><textarea id="ac" class="act-box" data-f="action" rows="3" placeholder="แนวทางปรับปรุงตามข้อเสนอแนะข้างต้น หรือที่ส่วนงานกำหนดเอง"' + (ae ? '' : ' disabled') + '>' + esc(c.L.action) + '</textarea>'
       : '<p class="criteria' + (S.critOpen ? '' : ' clamp') + '" style="margin:0 0 12px">' + (esc(critText(c.L)) || '<span class="muted">ไม่มีข้อความเกณฑ์ในแบบฟอร์ม</span>') + '</p>') +
     spList(c.s, c.L, kind, ed, true) + '</div>';
@@ -4299,6 +4312,8 @@ document.addEventListener('click', function (e) {
   if (d.act === 'tm-all') { S.tmAll = !S.tmAll; return render(); }
   if (d.pick != null) {
     var pk = d.pick, cut = pk.lastIndexOf('|'), was = S.pl; S.pl = pk ? { uid: pk.slice(0, cut), lv: pk.slice(cut + 1) } : null; S.delStep = null; S.plEnter = !!S.pl && !was;
+    if (!pk && S.pfBack) return pfReturn();
+    if (d.pfi) S.pfBack = { y: window.scrollY, k: pk };
     if (d.tab) { if (U.role === 'reporter') S.view = 'ind'; S.tab = d.tab; S.filter = 'all'; }
     render(); var pp = document.querySelector('.drawer .pe-panel'); if (pp) { pp.scrollTop = 0; pp.setAttribute('tabindex', '-1'); pp.focus({ preventScroll: true }); } else if (!S.pl && was) { var rw = document.querySelector('[data-pick="' + was.uid + '|' + was.lv + '"]'); if (rw) rw.focus && rw.focus(); } return;
   }
@@ -4540,7 +4555,7 @@ document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && S.lineDlg) { lineAct('line-close'); return; }
   if (e.key === 'Escape' && S.ev && document.querySelector('.ev-drawer')) { S.ev = null; render(); return; }
   if (e.key === 'Escape' && S.sheet) { S.sheet = null; render(); return; }
-  if (e.key === 'Escape' && S.pl && document.querySelector('.drawer')) { S.pl = null; S.delStep = null; render(); return; }
+  if (e.key === 'Escape' && S.pl && document.querySelector('.drawer')) { if (S.pfBack) return pfReturn(); S.pl = null; S.delStep = null; render(); return; }
   if (e.key === 'Escape' && document.querySelector('.umenu.open')) { closeUmenu(); var ub = document.querySelector('.ubtn'); if (ub) ub.focus(); return; }
   if (e.key === 'Escape') { document.body.classList.remove('nav-open'); if (S.keysHelp) { S.keysHelp = false; render(); } return; }
   // Triage shortcuts: only on the auditor workspace and never while typing
