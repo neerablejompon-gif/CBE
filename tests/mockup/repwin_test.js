@@ -15,7 +15,7 @@ console.log('✓ server: rep window opens from the chosen month until its end da
 // bookStep with today = ธ.ค. (month 2) and ต.ค.–ธ.ค. open
 const c = vm.createContext({ S: { month: 0 }, UNLOCK: {}, MONTHS: ['ต.ค.', 'พ.ย.', 'ธ.ค.', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.'], Math,
   curMonth: () => 2, canEdit: () => true, repLive: m => m >= 0 && m <= 2, lvKey: () => 'k', savePatch() {}, logIt() {}, render() {}, refreshSteps() {}, toast() {}, stTarget: () => 100 });
-c.openM = () => 0;
+c.openM = () => 0; c.monthShut = () => false;
 vm.runInContext(grab('cum') + grab('placeRes') + grab('resDiff') + grab('bookStep'), c);
 const book = (m, total, res) => { c.S.month = m; const st = { result: res.slice(), mode: 'n' }; c.bookStep({ I: {}, s: {}, L: {} }, st, total, 'x'); return st.result.slice(0, 4); };
 assert.deepStrictEqual(book(2, 30, [0, 0, 0, 0]).join(), '0,0,30,0');            // current month: as before

@@ -61,6 +61,7 @@ export default {
       if (path === '/api/password' && req.method === 'POST') return await changePassword(req, env, ctx);
       if (path === '/api/password/reset' && req.method === 'POST') return json(await resetPassword(req, env, ctx));
       if (path === '/api/save' && req.method === 'POST') return json(await save(req, env, fy, ctx));
+      if (path === '/api/theme' && req.method === 'GET') return json({ off: await cached('festOff:' + fy, 60e3, async () => !!((await loadState(env, fy)).st.cfg.fest || {}).off) }); // public: the sign-in page asks it on festival days only
       if (path === '/api/guide' && req.method === 'GET') return json(await guide(req, env));
       if (path === '/api/ai/write' && req.method === 'POST') return json(await aiWrite(req, env, fy));
       if (path === '/api/ai/check' && req.method === 'POST') return json(await aiCheck(req, env, fy, ctx));
@@ -112,11 +113,23 @@ const STATS = { google: 0, wait429: 0, ms429: 0 };
 function bkk() { return new Date(Date.now() + 7 * 3600e3); }
 const fyMonth = d => (d.getUTCMonth() + 3) % 12;
 function stamp() { const d = bkk(); return `${d.getUTCDate()} ${MONTHS[fyMonth(d)]} ${d.getUTCFullYear() + 543} ${d.toISOString().slice(11, 16)}`; }
-// Months before this one are closed; last month stays open until the 5th, its reporting deadline
+// Reporting deadline: the 5th of a calendar month (mo from 0), or the first working day after it when the 5th is a weekend or holiday.
+// TH_HOL = fixed-date public holidays (one on a weekend is made up on Monday); hol = days added by กปม. (cfg "hol" { 'YYYY-MM-DD': name })
+// Same code in _worker.js and index.html; tests/mockup/cycle_test.js compares them
+var TH_HOL = ['01-01', '04-06', '04-13', '04-14', '04-15', '05-04', '06-03', '07-28', '08-12', '10-13', '10-23', '12-05', '12-10', '12-31'];
+function dueDay(y, mo, hol) {
+  var d = new Date(Date.UTC(y, mo, 5)), iso = function (x) { return x.toISOString().slice(0, 10); }, fix = function (n) { return TH_HOL.indexOf(iso(new Date(+d - n * 864e5)).slice(5)) >= 0; };
+  for (var i = 0; i < 31; i++, d = new Date(+d + 864e5)) {
+    var w = d.getUTCDay();
+    if (w !== 0 && w !== 6 && !fix(0) && !(w === 1 && (fix(1) || fix(2))) && !(hol && hol[iso(d)])) break;
+  }
+  return iso(d);
+}
+// Months before this one are closed; last month stays open until its reporting deadline (dueDay)
 // cfg "rep" (set by กปม.) reopens earlier months until a day, e.g. { m: 0, to: '2027-01-05' } = report ต.ค.–ธ.ค. until 5 ม.ค. 2570
-// LINE reminders keep the normal cycle (call without st); edit checks and the page pass st
-function openFrom(st) {
-  const d = bkk(), m = fyMonth(d), base = d.getUTCDate() <= 5 ? Math.max(0, m - 1) : m, r = st && st.cfg && st.cfg.rep;
+// LINE reminders keep the normal cycle (normal = true); edit checks and the page do not
+function openFrom(st, normal) {
+  const d = bkk(), m = fyMonth(d), cfg = (st && st.cfg) || {}, base = d.toISOString().slice(0, 10) <= dueDay(d.getUTCFullYear(), d.getUTCMonth(), cfg.hol) ? Math.max(0, m - 1) : m, r = !normal && cfg.rep;
   return r && Number.isInteger(r.m) && r.m >= 0 && r.to && d.toISOString().slice(0, 10) <= r.to ? Math.min(base, r.m) : base;
 }
 
@@ -493,9 +506,19 @@ async function archive(req, env, code = 'ARCHIVE') {
 const own = (u, key) => { const [ind, part] = key.split('|'); return u.role === 'reporter' && ind === u.ind && (!u.part || part === u.part); };
 // SCM (SM/CM) and KMIM (KM/IM) are sent and reviewed per part: wf key "IND|PART"; single-part indicators keep "IND"
 const wfKeyOf = (ind, part) => (IND_PARTS[ind] || []).length > 1 && part ? ind + '|' + part : ind;
-const wfOf = (st, ind, part) => st.wf[wfKeyOf(ind, part)] || st.wf[ind] || 'draft';
-const wfInd = (st, ind) => { const a = (IND_PARTS[ind] || [ind]).map(p => wfOf(st, ind, p)); return a.every(x => x === 'approved') ? 'approved' : a.includes('submitted') ? 'submitted' : a.includes('returned') ? 'returned' : 'draft'; };
-const editable = (st, u) => ['draft', 'returned'].includes(wfOf(st, u.ind, u.part));
+// Each month is sent and reviewed on its own: wf key + "@month" (ต.ค. = 0). FY 2570 ต.ค.–ธ.ค. are one round, kept under the plain key.
+// Same rule as rk() in index.html
+const rk = (fy, m) => fy === 2570 && m < 3 ? '' : '@' + m;
+const bare = k => k.replace(/@\d+/, '');
+const wfOf = (st, ind, part, r = '') => st.wf[wfKeyOf(ind, part) + r] || st.wf[ind + r] || 'draft';
+const wfInd = (st, ind, r = '') => { const a = (IND_PARTS[ind] || [ind]).map(p => wfOf(st, ind, p, r)); return a.every(x => x === 'approved') ? 'approved' : a.includes('submitted') ? 'submitted' : a.includes('returned') ? 'returned' : 'draft'; };
+const unsent = (st, u, r) => ['draft', 'returned'].includes(wfOf(st, u.ind, u.part, r));
+// Texts, evidence and plans are shared by all months: editable while any round up to now is not with กปม.
+const editable = (st, u, fy) => { for (let m = fyMonth(bkk()); m >= 0; m--) if (unsent(st, u, rk(fy, m))) return true; return false; };
+// The round a reporter names in a wf / wfnote key: their own form, a month that has begun, not yet sent
+const sendKey = (st, u, fy, k) => { for (let m = fyMonth(bkk()); m >= 0; m--) if (k === wfKeyOf(u.ind, u.part) + rk(fy, m)) return unsent(st, u, rk(fy, m)); return false; };
+// Results of month i: closed after the deadline or once its round is sent; a returned round opens again
+const monthShut = (st, u, fy, i, from) => { const w = wfOf(st, u.ind, u.part, rk(fy, i)); return w === 'returned' ? '' : w !== 'draft' ? `ผลเดือน ${MONTHS[i]} ส่งตรวจแล้ว แก้ไขได้เมื่อ กปม. ส่งกลับ` : i < from ? `ผลเดือน ${MONTHS[i]} ปิดรอบแล้ว ขอให้ กปม. ปลดล็อกเพื่อแก้ย้อนหลัง` : ''; };
 // Plan-entry windows (store cfg, set by กปม.): missing = open; dates are Bangkok calendar days YYYY-MM-DD
 // cfg "parts" opens plan entry for chosen forms only (e.g. { CM: { plan: true, gap: true } }); onCfgChange ignores it, so no LINE notice
 const planClosed = (st, k, part) => { if (part && ((st.cfg.parts || {})[part] || {})[k]) return false; const c = st.cfg[k] || {}, d = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); return c.open === false || (c.from && d < c.from) || (c.to && d > c.to); };
@@ -509,15 +532,15 @@ async function check(env, fy, u, st, op) {
     if (audit && isSelf(u, ...op.k.split('|').slice(0, 2))) fail(403, SELF_MSG);
     if (audit && !op.k.endsWith('|self')) { op.v = Object.assign({}, st.patch[op.k] || {}, { remark: String((op.v || {}).remark || '').slice(0, 5000) }); return; }
     if (!own(u, op.k)) fail(403, 'แก้ไขได้เฉพาะส่วนที่รับผิดชอบ');
-    if (!editable(st, u)) fail(409, 'รายงานนี้ส่งตรวจแล้ว แก้ไขได้เมื่อ กปม. ส่งกลับ');
+    if (!editable(st, u, fy)) fail(409, 'รายงานนี้ส่งตรวจแล้ว แก้ไขได้เมื่อ กปม. ส่งกลับ');
     if (op.v && Array.isArray(op.v.res) && !op.k.endsWith('|self') && !st.unlock[op.k]) {
       const old = st.patch[op.k] && st.patch[op.k].res || ((await findLevel(env, fy, op.k)).L || { steps: [] }).steps.map(x => x.result), from = openFrom(st);
-      op.v.res.forEach((r, si) => { for (let i = 0; i < from; i++) if ((+(r || [])[i] || 0) !== (+((old[si] || [])[i]) || 0)) fail(409, `ผลเดือน ${MONTHS[i]} ปิดรอบแล้ว ขอให้ กปม. ปลดล็อกเพื่อแก้ย้อนหลัง`); });
+      op.v.res.forEach((r, si) => { for (let i = 0; i < 12; i++) { const why = monthShut(st, u, fy, i, from); if (why && (+(r || [])[i] || 0) !== (+((old[si] || [])[i]) || 0)) fail(409, why); } });
     }
     // steps the unit added (cs) and GAP steps (gs): booked months stay closed too, compared as monthly totals so adding or removing an empty step is fine
     if (op.v && !op.k.endsWith('|self') && !st.unlock[op.k]) {
       const was = st.patch[op.k] || {}, from = openFrom(st), tot = (a, i) => (Array.isArray(a) ? a : []).reduce((n, x) => n + (+((x && x.r) || [])[i] || 0), 0);
-      ['cs', 'gs'].forEach(f => { if (Array.isArray(op.v[f])) for (let i = 0; i < from; i++) if (tot(op.v[f], i) !== tot(was[f], i)) fail(409, `ผลเดือน ${MONTHS[i]} ปิดรอบแล้ว ขอให้ กปม. ปลดล็อกเพื่อแก้ย้อนหลัง`); });
+      ['cs', 'gs'].forEach(f => { if (Array.isArray(op.v[f])) for (let i = 0; i < 12; i++) { const why = monthShut(st, u, fy, i, from); if (why && tot(op.v[f], i) !== tot(was[f], i)) fail(409, why); } });
     }
     const prev = st.patch[op.k] || {};
     if (op.v && Array.isArray(op.v.plan) && planClosed(st, 'plan', op.k.split('|')[1])) {
@@ -531,12 +554,12 @@ async function check(env, fy, u, st, op) {
     if (op.v && Array.isArray(op.v.gs) && planClosed(st, 'gap', op.k.split('|')[1]) && plans(op.v.gs) !== plans(prev.gs || (Array.isArray(prev.gapPlan) && prev.gapPlan.some(Number) ? [{ p: prev.gapPlan }] : []))) fail(409, 'ปิดรับการแก้ไขแผนปรับปรุง GAP แล้ว');
   } else if (op.s === 'ai') {
     fail(403, 'ผล AI บันทึกโดยระบบเท่านั้น');
-  } else if (audit && (op.s === 'wf' ? isSelf(u, ...op.k.split('|').slice(0, 2)) : op.s === 'wfnote' ? isSelf(u, ...op.k.split(':')[0].split('|').slice(0, 2)) : op.s === 'tri' || op.s === 'trinote' ? isSelf(u, ...op.k.split('|').slice(1, 3)) : op.s === 'pfb' || op.s === 'pfsent' || op.s === 'prv' ? isSelf(u, ...op.k.split('|').slice(0, 2)) : op.s === 'snap' ? isSelf(u, ...op.k.split('|').slice(1, 3)) : op.s === 'unlock' ? isSelf(u, ...op.k.split('|').slice(0, 2)) : false)) {
+  } else if (audit && (op.s === 'wf' ? isSelf(u, ...bare(op.k).split('|').slice(0, 2)) : op.s === 'wfnote' ? isSelf(u, ...bare(op.k).split(':')[0].split('|').slice(0, 2)) : op.s === 'tri' || op.s === 'trinote' ? isSelf(u, ...op.k.split('|').slice(1, 3)) : op.s === 'pfb' || op.s === 'pfsent' || op.s === 'prv' ? isSelf(u, ...op.k.split('|').slice(0, 2)) : op.s === 'snap' ? isSelf(u, ...op.k.split('|').slice(1, 3)) : op.s === 'unlock' ? isSelf(u, ...op.k.split('|').slice(0, 2)) : false)) {
     fail(403, SELF_MSG);
   } else if (op.s === 'wf') {
-    if (audit ? !WF.includes(op.v) : !(reporter && op.k === wfKeyOf(u.ind, u.part) && op.v === 'submitted' && editable(st, u))) fail(403, 'ไม่มีสิทธิ์เปลี่ยนสถานะรายงานนี้');
+    if (audit ? !WF.includes(op.v) : !(reporter && op.v === 'submitted' && sendKey(st, u, fy, op.k))) fail(403, 'ไม่มีสิทธิ์เปลี่ยนสถานะรายงานนี้');
   } else if (op.s === 'wfnote') {
-    if (!audit && !(reporter && op.k === wfKeyOf(u.ind, u.part) + ':sent')) fail(403, 'ไม่มีสิทธิ์แก้หมายเหตุนี้');
+    if (!audit && !(reporter && op.k.endsWith(':sent') && sendKey(st, u, fy, op.k.slice(0, -5)))) fail(403, 'ไม่มีสิทธิ์แก้หมายเหตุนี้');
   } else if (op.s === 'unlock') {
     if (!audit && !(reporter && op.v == null && op.k.startsWith(u.ind + '|'))) fail(403, 'เฉพาะ กปม. ปลดล็อกได้');
   } else if (!audit) fail(403, 'เฉพาะ กปม.');
@@ -613,7 +636,7 @@ async function save(req, env, fy, ctx) {
   const cfgBefore = JSON.parse(JSON.stringify(st.cfg));
   // Submitting closes every past-month unlock of that indicator
   ops.filter(op => op.s === 'wf' && op.v === 'submitted').forEach(op => Object.keys(st.unlock).forEach(k => {
-    if (k.startsWith(op.k + '|') && !byKey['unlock\n' + k]) ops.push(byKey['unlock\n' + k] = { s: 'unlock', k, v: null });
+    if (k.startsWith(bare(op.k) + '|') && !byKey['unlock\n' + k]) ops.push(byKey['unlock\n' + k] = { s: 'unlock', k, v: null });
   }));
   const when = await writeState(env, fy, at, ops, u);
   await appendRows(env, env.SYSTEM_SHEET_ID, 'log!A:D', logs.map(w => [when, u.id, label(u), w]));
@@ -920,7 +943,7 @@ async function upload(req, env, fy) {
   if (!env.FILES_FOLDER_ID) fail(501, 'ยังไม่ได้ตั้งค่าโฟลเดอร์เก็บไฟล์หลักฐาน');
   if (!own(u, key)) fail(403, 'แนบไฟล์ได้เฉพาะส่วนที่รับผิดชอบ');
   if (!FILE_TYPES[ext]) fail(415, 'ไม่รองรับไฟล์ .' + ext);
-  if (!editable((await loadState(env, fy)).st, u)) fail(409, 'รายงานนี้ส่งตรวจแล้ว แก้ไขได้เมื่อ กปม. ส่งกลับ');
+  if (!editable((await loadState(env, fy)).st, u, fy)) fail(409, 'รายงานนี้ส่งตรวจแล้ว แก้ไขได้เมื่อ กปม. ส่งกลับ');
   const data = await req.arrayBuffer();
   if (data.byteLength > MAX_FILE) fail(413, 'ไฟล์ใหญ่กว่า 10 MB');
   const b = 'cbe' + crypto.randomUUID(), meta = { name, parents: [await levelFolder(env, fy, key)], mimeType: FILE_TYPES[ext], description: key + ' · ' + u.id };
@@ -1250,7 +1273,7 @@ async function lineEvent(env, fy, origin, ev, uid) {
   if (kw === 'status') {
     const sys = await system(env), r = (await lineRows(env)).find(x => x.user === uid && sys.users[x.id]);
     if (!r) return lineReply(env, ev.replyToken, [helpMsg('ยังไม่ได้เชื่อมต่อบัญชี', origin)]);
-    const u = sys.users[r.id], { st } = await loadState(env, fy), m = openFrom();
+    const u = sys.users[r.id], { st } = await loadState(env, fy), m = openFrom(st, true);
     const rs = rolesOf(u), msgs = [];
     for (const x of rs.filter(x => x.role === 'reporter')) msgs.push(await reporterMsg(env, fy, st, Object.assign({}, u, x), m, origin, 'status')); // every indicator the person reports
     if (!msgs.length || rs.some(x => x.role !== 'reporter')) msgs.push(await summaryMsg(env, fy, st, m, origin, 'status'));
@@ -1421,8 +1444,8 @@ async function notify(req, env, fy) {
   const origin = new URL(req.url).origin, sys = await system(env), links = (await lineRows(env)).filter(r => r.user && sys.users[r.id]);
   const { st } = await loadState(env, fy), out = [];
   const send = async (r, msg, tag) => { out.push({ id: r.id, alt: msg.altText, contents: msg.contents }); if (!dry) await linePush(env, r.user, [msg], tag + '|' + todayIso() + '|' + r.id); };
-  const want = j => jobs.includes(j) || (jobs.includes('daily') && ((j === 'monthly' && day === 1) || (j === 'summary' && day === 6) || j === 'closing'));
-  const rm = (fyMonth(bkk()) + 11) % 12;
+  const want = j => jobs.includes(j) || (jobs.includes('daily') && ((j === 'monthly' && day === 1) || (j === 'summary' && day === afterDue) || j === 'closing'));
+  const rm = (fyMonth(bkk()) + 11) % 12, afterDue = +dueDay(bkk().getUTCFullYear(), bkk().getUTCMonth(), st.cfg.hol).slice(8) + 1; // กปม.'s summary goes out the day after the deadline
   if (want('monthly')) for (const r of links) {
     for (const x of rolesOf(sys.users[r.id]).filter(x => x.role === 'reporter')) { // one card per indicator the person reports
       const u = Object.assign({}, sys.users[r.id], x);
@@ -1439,8 +1462,8 @@ async function notify(req, env, fy) {
   }
   return { ok: true, dry, sent: out.length, messages: dry ? out : undefined };
 }
-// Report for fiscal month m is due on the 5th of the following calendar month
-function dueOf(fy, m) { const d = new Date(Date.UTC(fy - 543 - (m < 3 ? 1 : 0), (m + 9) % 12 + 1, 5)); return { iso: d.toISOString().slice(0, 10), th: `5 ${THAI_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear() + 543}` }; }
+// Report for fiscal month m is due in the following calendar month, see dueDay
+function dueOf(fy, m, st) { const iso = dueDay(fy - 543 - (m < 3 ? 1 : 0), (m + 9) % 12 + 1, st.cfg.hol), [y, mo, d] = iso.split('-').map(Number); return { iso, th: `${d} ${THAI_MONTHS[mo - 1]} ${y + 543}` }; }
 const daysTo = iso => Math.round((Date.parse(iso) - Date.parse(todayIso())) / 864e5);
 const WFT = { draft: ['ยังไม่ส่ง', C.mute], submitted: ['รอ กปม. ตรวจ', C.blue], approved: ['อนุมัติแล้ว', C.ok], returned: ['ส่งกลับให้แก้ไข', C.bad] };
 const allPlanned = L => L.steps.concat(L.gsteps).filter(hasPlan);
@@ -1448,12 +1471,12 @@ const levelDone = L => { const a = allPlanned(L); return a.length > 0 && a.every
 // One reporter's month: levels planned this month + late ones, year progress and a 12-month plan chart.
 // mode 'monthly' (day-1 push) or 'status' (rich menu)
 async function reporterMsg(env, fy, st, u, rm, origin, mode) {
-  const lv = await levelsOf(env, fy, st, u.ind, u.part), due = dueOf(fy, rm), status = mode === 'status';
+  const lv = await levelsOf(env, fy, st, u.ind, u.part), due = dueOf(fy, rm, st), status = mode === 'status';
   const now = lv.filter(L => dueIn(L.steps, rm) || dueIn(L.gsteps, rm)).map(L => [L.label, (dueIn(L.gsteps, rm) && !dueIn(L.steps, rm) ? '[GAP] ' : '') + L.name]);
   const late = lv.filter(L => behind(L.steps, rm - 1) || behind(L.gsteps, rm - 1)).map(L => [L.label, L.name + (behind(L.gsteps, rm - 1) ? ' · แผน GAP' : '')]);
   const planned = lv.filter(L => allPlanned(L).length), done = planned.filter(levelDone).length;
   const perMonth = MONTHS.map((_, m) => lv.filter(L => dueIn(L.steps, m) || dueIn(L.gsteps, m)).length);
-  const wf = wfOf(st, u.ind, u.part), left = daysTo(due.iso), overdue = left < 0 && wf !== 'approved' && wf !== 'submitted';
+  const wf = wfOf(st, u.ind, u.part, rk(fy, rm)), left = daysTo(due.iso), overdue = left < 0 && wf !== 'approved' && wf !== 'submitted';
   const progress = [box('horizontal', [txt('ความคืบหน้าทั้งปี', { weight: 'bold', color: C.ink, flex: 1 }), txt(`${done} / ${planned.length} ระดับ`, { weight: 'bold', color: C.blue, flex: 0, size: 'sm' })]),
     box('vertical', [bar(planned.length ? done / planned.length * 100 : 0)], { margin: 'md' })].concat(columns(perMonth, rm), [txt('จำนวนระดับที่มีแผนแต่ละเดือน', { size: 'xxs', color: C.mute, margin: 'sm' })]);
   const lists = listBlock('มีแผนเดือน ' + MONTHS[rm], C.ink, now, 8, true).concat(listBlock('ล่าช้า / เลยกำหนด', C.bad, late, 8, !now.length));
@@ -1469,7 +1492,7 @@ async function summaryMsg(env, fy, st, rm, origin, mode) {
   const rowsI = [];
   for (const ind of Object.keys(IND_PARTS)) {
     const lv = await levelsOf(env, fy, st, ind), due = lv.filter(L => allPlanned(L).some(x => cum(x.plan, rm) > 0)), late = due.filter(L => behind(L.steps, rm) || behind(L.gsteps, rm)).length;
-    rowsI.push({ ind, wf: wfInd(st, ind), late, p: due.length ? (due.length - late) / due.length * 100 : null });
+    rowsI.push({ ind, wf: wfInd(st, ind, rk(fy, rm)), late, p: due.length ? (due.length - late) / due.length * 100 : null });
   }
   const n = rowsI.length, sent = rowsI.filter(x => x.wf === 'submitted' || x.wf === 'approved').length, lateTotal = rowsI.reduce((a, x) => a + x.late, 0), status = mode === 'status';
   const CHIP = { draft: ['ยังไม่ส่ง', C.mute], submitted: ['รอตรวจ', C.blue], approved: ['อนุมัติ', C.ok], returned: ['ส่งกลับ', C.bad] };
@@ -1479,14 +1502,14 @@ async function summaryMsg(env, fy, st, rm, origin, mode) {
       box('vertical', [txt(x.p == null ? '–' : String(pct(x.p)), { size: 'xxs', color: C.mute, align: 'end' })], { width: '26px', flex: 0 }), chip(CHIP[x.wf][0], CHIP[x.wf][1])],
       { spacing: 'sm', margin: 'md', alignItems: 'center' })));
   return flex(`สรุปผลรายเดือน ${MONTHS[rm]}: ส่งแล้ว ${sent}/${n} · เลยกำหนด ${lateTotal} ระดับ`, bubble({ tone: C.navy, tag: status ? 'ภาพรวม' : 'สรุปสำหรับ กปม.',
-    eyebrow: (status ? 'กำหนดส่ง ' : 'หลังครบกำหนด ') + dueOf(fy, rm).th, title: `ภาพรวมรายงานเดือน ${MONTHS[rm]}`,
+    eyebrow: (status ? 'กำหนดส่ง ' : 'หลังครบกำหนด ') + dueOf(fy, rm, st).th, title: `ภาพรวมรายงานเดือน ${MONTHS[rm]}`,
     stats: [stat(sent + '/' + n, 'ตัวชี้วัดที่ส่งแล้ว', C.blue), stat(lateTotal, 'ระดับเลยกำหนด', lateTotal ? C.bad : C.ok)], body: table, url: origin + '/?tab=score', button: 'เปิดภาพรวม CBE' }));
 }
 // Rich menu "กำหนดส่ง": countdown, where today sits in the reporting cycle, and the plan-entry windows
 async function deadlineMsg(env, fy, origin) {
-  const { st } = await loadState(env, fy), m = openFrom(), due = dueOf(fy, m), left = daysTo(due.iso), t = todayIso(), day = +t.slice(8);
-  const seg = day <= 5 ? 3 : day <= 10 ? 0 : day <= 20 ? 1 : 2, nextM = THAI_MONTHS[(+due.iso.slice(5, 7)) - 1];
-  const tl = box('horizontal', ['1–10', '11–20', '21–สิ้นเดือน', '1–5 ' + nextM].map((lb, i) => box('vertical', [box('vertical', [], { height: '8px', cornerRadius: '3px', backgroundColor: i === 3 ? (seg === 3 ? '#F06A1D' : '#FFB27A') : i === seg ? C.blue : i < seg ? '#1F5BFF66' : '#D6E4FA' }),
+  const { st } = await loadState(env, fy), m = openFrom(st, true), due = dueOf(fy, m, st), left = daysTo(due.iso), t = todayIso(), day = +t.slice(8);
+  const end = +due.iso.slice(8), seg = t.slice(0, 7) === due.iso.slice(0, 7) ? 3 : day <= 10 ? 0 : day <= 20 ? 1 : 2, nextM = THAI_MONTHS[(+due.iso.slice(5, 7)) - 1];
+  const tl = box('horizontal', ['1–10', '11–20', '21–สิ้นเดือน', `1–${end} ` + nextM].map((lb, i) => box('vertical', [box('vertical', [], { height: '8px', cornerRadius: '3px', backgroundColor: i === 3 ? (seg === 3 ? '#F06A1D' : '#FFB27A') : i === seg ? C.blue : i < seg ? '#1F5BFF66' : '#D6E4FA' }),
     txt(lb, { size: 'xxs', align: 'center', color: i === 3 ? '#E2600F' : i === seg ? C.blue : C.mute, weight: i === 3 || i === seg ? 'bold' : 'regular', margin: 'xs' })], { flex: 1 })), { spacing: '3px', margin: 'lg' });
   const winRow = k => {
     const c = st.cfg[k] || {}, open = c.open !== false && (!c.from || t >= c.from) && (!c.to || t <= c.to), soon = c.open !== false && c.from && t < c.from;
@@ -1496,7 +1519,7 @@ async function deadlineMsg(env, fy, origin) {
   };
   return flex(`กำหนดส่งรายงานเดือน ${MONTHS[m]}: ${due.th}`, bubble({ tag: 'กำหนดส่ง', eyebrow: thDay(t), title: `ส่งรายงานเดือน ${MONTHS[m]}`, sub: 'ภายใน ' + due.th,
     panels: [[box('horizontal', [txt(String(Math.max(0, left)), { size: '3xl', weight: 'bold', color: left <= 2 ? '#E2600F' : C.blue, flex: 0 }), txt(left > 0 ? 'วันก่อนครบกำหนด' : 'ครบกำหนดวันนี้', { size: 'sm', color: C.ink, weight: 'bold', flex: 0, gravity: 'bottom', margin: 'md' })], { justifyContent: 'center' }),
-      tl, txt('รายงานผลทุกเดือน ภายในวันที่ 5 ของเดือนถัดไป', { size: 'xxs', color: C.mute, align: 'center', margin: 'md' })]],
+      tl, txt('รายงานผลภายในวันที่ 5 ของเดือนถัดไป ติดวันหยุดเลื่อนเป็นวันทำงานแรก', { size: 'xxs', color: C.mute, align: 'center', margin: 'md' })]],
     body: [txt('ช่วงกรอกแผน', { weight: 'bold', color: C.ink })].concat(Object.keys(WIN_NAME).map(winRow)), url: origin + '/?tab=report', button: 'เปิดหน้ารายงานผล' }));
 }
 // กปม. sent plan feedback for one form: the form's linked reporters get one card listing the new items
